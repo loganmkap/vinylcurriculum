@@ -418,7 +418,7 @@ function privacyPage() {
   view.innerHTML = '<div class="page prose"><h1>Privacy and accessibility</h1><p class="muted">Last updated January 1, 2027</p>' +
     '<h2>What we save when you grade a song</h2><p>Your grade, the song, the time, your nickname if you typed one, and a random code that stands for your browser. The code lets you change a grade later without signing up. We keep this in a private Google Sheet.</p><p>Anyone can see the grade totals. The nicknames of the most active listeners also appear on the Stats page, so please don’t use your full name.</p>' +
     '<h2>What stays on your device</h2><p>Your own grades, chess games, light or dark mode, and saved song details are kept in your browser. Clearing this site’s data in your browser removes them.</p>' +
-    '<h2>Other services this site uses</h2><p>The site has no ads and no visitor tracking of its own. Some parts come from other companies, which can see your internet address when your browser asks for them, and have their own privacy policies:</p><ul><li>GitHub hosts the site, and Carrd hosts our logo</li><li>Google supplies the fonts and stores the grades</li><li>Apple supplies podcast details, album art and song clips</li><li>Wikipedia supplies song facts</li><li>YouTube plays the episode videos and Shorts. The latest episode starts without sound on the home page. If you turn off the TV, it stays off on your next visit</li><li>Spotify’s podcast service streams the episode if you choose audio only</li></ul>' +
+    '<h2>Other services this site uses</h2><p>The site has no ads and no visitor tracking of its own. Some parts come from other companies, which can see your internet address when your browser asks for them, and have their own privacy policies:</p><ul><li>GitHub hosts the site</li><li>Google supplies the fonts and stores the grades</li><li>Apple supplies podcast details, album art and song clips</li><li>Wikipedia supplies song facts</li><li>YouTube plays the episode videos and Shorts. The latest episode starts without sound on the home page. If you turn off the TV, it stays off on your next visit</li><li>Spotify’s podcast service streams the episode if you choose audio only</li></ul>' +
     '<h2>Remove your grades</h2><p>Email ' + mail + ' with the nickname you used, and we’ll take your grades out. If you didn’t use one, tell us which songs you graded and when.</p>' +
     '<h2>Accessibility</h2><p>We want everyone to be able to use this site, and we aim to meet the Web Content Accessibility Guidelines (WCAG) 2.2, level AA. If something doesn’t work for you, or you need something in another format, email ' + mail + ' and tell us which page you were on.</p>' +
     '<h2>Copyright</h2><p>Songs, album art and artist names belong to their owners. If you own something here and have a concern, email ' + mail + '.</p></div>';
@@ -498,7 +498,7 @@ document.addEventListener('mousemove', tipOn); document.addEventListener('focusi
 
 (function () {
   var img = $('.logo img');
-  function fail() { if (img.dataset.backup) { img.src = img.dataset.backup; delete img.dataset.backup; } else img.replaceWith('Vinyl Curriculum'); }
+  function fail() { img.replaceWith('Vinyl Curriculum'); }
   img.addEventListener('error', fail); if (img.complete && !img.naturalWidth) fail();
   function tick() { $('#clock').textContent = new Date().toLocaleTimeString('en-US', {hourCycle: 'h23'}); }
   tick(); setInterval(tick, 1000);
