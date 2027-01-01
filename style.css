@@ -216,7 +216,7 @@ footer a{display:inline-block;padding:6px 0;margin-right:20px;text-decoration:no
 .pickg{display:flex;gap:4px}.pickg button{width:44px;height:42px;background:var(--raised);border:1px solid var(--line);border-radius:6px;font:600 15px var(--mono)}
 .pickg button:hover{border-color:var(--amber)}.pickg button[aria-pressed=true]{background:var(--picked);border-color:var(--picked);color:#06150d}
 .turnin{position:sticky;bottom:0;display:flex;align-items:center;gap:10px 20px;flex-wrap:wrap;padding:12px 0;background:var(--base);border-top:1px solid var(--line)}.ballot+.nick{margin:0;padding:16px 0;border-top:1px solid var(--line)}.turnin .btn{margin-left:auto;padding:12px 20px}
-.verdict{display:flex;align-items:center;gap:20px;flex-wrap:wrap}.verdict>div{flex:1 1 300px}.verdict .face{width:96px;height:96px}.verdict h1{font-size:clamp(30px,4vw,44px);font-weight:800;outline:0}.verdict p{max-width:62ch;margin-top:8px}
+.verdict{display:flex;align-items:center;gap:20px;flex-wrap:wrap}.verdict>div{flex:1 1 300px}.verdict h1{font-size:clamp(30px,4vw,44px);font-weight:800;outline:0}.verdict p{max-width:62ch;margin-top:8px}
 .marks{display:flex;flex-wrap:wrap;gap:8px}.marks .badge{flex:none;width:112px;min-width:0;padding:6px 10px}.marks .badge b{font-size:20px}.marks .badge span{display:block;line-height:1.25}
 /* chess */
 .face{border-radius:50%;border:2px solid #EDC995;object-fit:cover;flex:none;width:40px;height:40px}
@@ -260,7 +260,14 @@ footer a{display:inline-block;padding:6px 0;margin-right:20px;text-decoration:no
 .hush{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #ask{background:var(--raised);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:22px}#ask::backdrop{background:#000a}#ask h2{font-size:22px}
 @media(max-width:920px){.match{grid-template:"top" auto "foe" auto "board" auto "me" auto "chat" 190px "under" auto/var(--side);--side:min(600px,calc(100vw - 24px));padding:14px 12px 32px;row-gap:8px}.foes{grid-template-columns:1fr}}
-@media(prefers-reduced-motion:reduce){.reels img{transition:none}.reels button:hover img{transform:none!important}.sleeve2::before{transition:none}.screen{animation:none}.knob{transition:none}.still{display:none}.spin,.tiles2.rise a{animation:none}.disc,.tiles2 a{transition:none}.man{transition:none}.dots i{animation:none}}
+.verdict .cast{flex:0 1 400px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cast figure{margin:0;display:flex;flex-direction:column;justify-content:flex-end}.cast img{display:block;width:100%;height:auto;border-radius:18px}
+.cast figcaption{position:relative;margin-bottom:12px;padding:10px 12px;border-radius:14px;background:#F5EBD7;color:#2A1A0E;font-weight:700;font-size:16px;line-height:1.25;text-align:center;border:1px solid #D9C7A3}
+.cast figcaption::after{content:"";position:absolute;left:50%;bottom:-7px;width:12px;height:12px;background:inherit;border:solid #D9C7A3;border-width:0 1px 1px 0;transform:translateX(-50%) rotate(45deg)}
+.cast.enter img{animation:castin .5s cubic-bezier(.3,1.5,.5,1) backwards}.cast.enter figcaption{animation:castsay .35s .45s cubic-bezier(.3,1.5,.5,1) backwards}
+.cast.enter figure+figure img{animation-delay:.25s}.cast.enter figure+figure figcaption{animation-delay:.75s}
+@keyframes castin{from{transform:translateY(40px) rotate(-5deg);opacity:0}}@keyframes castsay{from{transform:scale(.6);opacity:0}}
+@media(prefers-reduced-motion:reduce){.cast.enter *{animation:none}.reels img{transition:none}.reels button:hover img{transform:none!important}.sleeve2::before{transition:none}.screen{animation:none}.knob{transition:none}.still{display:none}.spin,.tiles2.rise a{animation:none}.disc,.tiles2 a{transition:none}.man{transition:none}.dots i{animation:none}}
 @media(max-width:1060px){.dash{grid-template-columns:270px minmax(0,1fr);height:auto}.dash>section,.dash>aside{overflow:visible}.side{grid-column:1/-1;border-left:0;border-top:1px solid var(--line)}.keys{grid-template-columns:repeat(7,1fr)}.foot{position:sticky;bottom:0}.tiles{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:1060px){.ballot li{grid-template-columns:1fr}.pickg,.marks{grid-column:1/-1;flex-wrap:wrap}}
 nav a{white-space:nowrap}

@@ -332,7 +332,8 @@ function gradePage() {
     save('nick', $('#nick').value.trim());
     ss.forEach(function (s) { mine[s.k] = mark(s); delete draft[s.k]; if (API && queue.indexOf(s.k) < 0) queue.push(s.k); });
     turned[e.n] = 1; save('mine', mine); save('draft', draft); save('turned', turned); save('queue', queue);
-    gradePage(); window.scrollTo(0, 0); view.scrollTop = 0; $('#verdict').focus({preventScroll: true});
+    justIn = true; gradePage(); justIn = false; // the cartoons only pop in right after Submit
+    window.scrollTo(0, 0); view.scrollTop = 0; $('#verdict').focus({preventScroll: true});
     flush();
   };
 }
@@ -343,16 +344,38 @@ function taste(ss) {
   function same(i) { return both.filter(function (s) { return mine[s.k] === s.g[i]; }).length; }
   return {n: both.length, logan: gap(0), jim: gap(1), same: [same(0), same(1)]};
 }
+// The cartoon hosts react to how far the listener's grades were from their own, in grade points.
+// Pictures are in reactions/<host>-<mood>.webp. Change what they say here.
+var SAYS = {
+  logan: {happy: 'Now that’s good taste!', upset: 'We need to talk about these grades.', angry: 'See me after class.', queasy: 'I don’t feel so good.'},
+  jim: {happy: 'Finally, someone gets it!', upset: 'That’s not how I heard it.', angry: 'Did we hear the same songs?', queasy: 'I need to lie down.'}
+}, justIn = false;
+// The closer host is easier to please. When it's nearly a tie, the other host is at most one step grumpier.
+function moods(t) {
+  function step(gap, cuts) { return cuts.filter(function (c) { return gap >= c; }).length; }
+  var near = Math.min(t.logan, t.jim), best = step(near, [1, 1.5, 2.5]), out = {};
+  ['logan', 'jim'].forEach(function (h) {
+    var n = t[h] - near < 0.005 ? best : Math.max(best, step(t[h], [0.35, 0.55, 1.5]));
+    out[h] = ['happy', 'upset', 'angry', 'queasy'][t[h] - near < 0.2 ? Math.min(n, best + 1) : n];
+  });
+  return out;
+}
+function cast(t) {
+  var all = moods(t);
+  return '<div class="cast' + (justIn ? ' enter' : '') + '">' + ['logan', 'jim'].map(function (h) {
+    var m = all[h], name = h === 'logan' ? 'Logan' : 'Jim';
+    return '<figure><figcaption><span class="hush">' + name + ' says: </span>' + SAYS[h][m] + '</figcaption><img src="reactions/' + h + '-' + m + '.webp" alt="Cartoon of ' + name + ' looking ' + m + '" width="320" height="376"></figure>';
+  }).join('') + '</div>';
+}
 function results(e, ss, about) {
   var t = taste(ss), d = t.logan - t.jim, who = !t.n ? '' : Math.abs(d) < 0.005 ? 'both' : d < 0 ? 'logan' : 'jim';
   var guests = (e.w || 'Guest').split(/ and /), places = 1;
   // Close results get more decimal places, so the two averages never look the same.
   if (who && who !== 'both') while (places < 3 && t.logan.toFixed(places) === t.jim.toFixed(places)) places++;
-  function pic(h) { return '<img class="face" src="' + h + '.jpg" alt="" width="240" height="240">'; }
   function times(n) { return n === 1 ? '1 song' : n + ' songs'; }
-  view.innerHTML = '<div class="page"><section class="verdict">' + (who === 'both' ? pic('logan') + pic('jim') : who ? pic(who) : '') + '<div><h1 id="verdict" tabindex="-1">' +
+  view.innerHTML = '<div class="page"><section class="verdict">' + '<div><h1 id="verdict" tabindex="-1">' +
     (!who ? 'Your grades are in' : who === 'both' ? 'You’re right between Logan and Jim' : 'Your taste is closer to ' + (who === 'logan' ? 'Logan' : 'Jim') + '’s') + '</h1><p class="muted">' +
-    (who ? 'You gave the same grade as Logan on ' + times(t.same[0]) + ' and as Jim on ' + times(t.same[1]) + '. On average you were ' + t.logan.toFixed(places) + ' grade points from Logan and ' + t.jim.toFixed(places) + ' from Jim.' : 'Logan and Jim’s grades for these songs aren’t posted yet.') + '</p></div></section>' +
+    (who ? 'You gave the same grade as Logan on ' + times(t.same[0]) + ' and as Jim on ' + times(t.same[1]) + '. On average you were ' + t.logan.toFixed(places) + ' grade points from Logan and ' + t.jim.toFixed(places) + ' from Jim.' : 'Logan and Jim’s grades for these songs aren’t posted yet.') + '</p></div>' + (who ? cast(t) : '') + '</section>' +
     '<div class="gradehead">' + jacket(e.n, 'small') + '<div><h2>' + esc(e.t) + '</h2><p class="muted">' + about + '</p></div><button class="btn" id="redo">Change my grades</button></div><p class="note" id="saved" role="status"></p><ol class="ballot done">' + ss.map(function (s) {
       var c = crowdPts(s);
       return '<li><div class="what"><b>' + esc(s.t) + '</b><span class="muted">' + esc(s.a) + '</span></div><div class="marks">' + badge('You', mine[s.k], 'you') + badge('Logan', s.g[0]) + badge('Jim', s.g[1]) +
