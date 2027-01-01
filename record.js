@@ -20,9 +20,10 @@ function lengthOf() { return isFinite(radio.duration) && radio.duration || (onAi
 
 // An old TV. Everything is drawn around the video and nothing covers it, as YouTube requires.
 function television() {
+  ch = seenCh = 0;
   return '<div class="tv"><svg class="ears" viewBox="0 0 300 90" aria-hidden="true"><path d="M140 88 62 8M160 88 250 14" stroke="#8d8a84" stroke-width="4" stroke-linecap="round"/><circle cx="62" cy="8" r="6" fill="#c9c4ba"/><circle cx="250" cy="14" r="6" fill="#c9c4ba"/><path d="M118 90a32 22 0 0 1 64 0z" fill="#2b211a"/></svg>' +
     '<div class="cabinet"><div class="bezel"><button class="tube" data-radio="watch" aria-label="Watch the latest episode" tabindex="-1"><span class="bars"></span>' + '<img class="wide" src="covers/' + (latestEp && latestEp.n || latest().n) + '-wide.webp" alt="">' + '</button></div>' +
-    '<div class="panel2" aria-hidden="true"><i class="knob big"></i><i class="knob"></i><i class="grille"></i><i class="lamp"></i></div></div><div class="legs" aria-hidden="true"><i></i><i></i></div></div>';
+    '<div class="panel2"><button class="knob big" data-radio="chdown" aria-label="Change the channel" title="Change the channel"></button><button class="knob" data-radio="volume" aria-label="Sound" title="Sound"></button><i class="grille"></i><i class="lamp"></i></div></div><div class="legs" aria-hidden="true"><i></i><i></i></div></div>';
 }
 function recordPlayer() {
   var e = onAir(), color = LABELS[(e ? e.n : 0) % LABELS.length], ring = 'The Vinyl Curriculum \u2022 ' + (e ? e.t : 'Podcast') + ' \u2022 ';
@@ -57,26 +58,53 @@ function snow(box) {
 }
 var calm = window.matchMedia ? matchMedia('(prefers-reduced-motion:reduce)') : {matches: false}, muted = false, begun = false;
 function tell(what, args) { var f = $('.screen'); if (f) f.contentWindow.postMessage(JSON.stringify({event: 'command', func: what, args: args || []}), 'https://www.youtube-nocookie.com'); }
-function tvControls() {
-  $('.controls').innerHTML = muted ? '<button class="btn main" data-radio="sound">Turn on sound</button><div class="what"><b data-title></b><span class="muted" data-quiet></span></div><div class="opts"><button class="btn" data-radio="unwatch">Turn off the TV</button><button class="btn" data-radio="toggle">Audio only</button></div>' :
-    '<div class="opts"><button class="btn" data-radio="unwatch">Turn off the TV</button></div>';
+
+/* Channels: each episode that has a full video on YouTube, newest first. The newest one comes from YouTube's list, so a new
+   episode works without adding it here. Add its video ID to VIDS once a newer episode is out. */
+var VIDS = {43: 'TrS_oxuujhY', 42: 'Mqjyqqt65C4', 41: '10PNtyx2ulU', 40: 'VnjqR8iEVg8', 39: 'RUTJnAZ0kYE', 38: '3XbpEHHntbE', 37: 'QaPaNlo12bo', 36: 'DmEOaNCaKc8', 35: 'ThZvSi6iSuw', 34: 'n65a24LnTM0', 33: '2RBfPSVPCYY', 32: '9BfD0Cecay4', 31: 'sml1rXPYT30', 30: '9ygCjXIxxkg', 29: '2ny0tkRDHKQ', 28: 'AUsPWaDpFJs', 27: 'VVSNfVCXv2o', 26: 'FvppXWQu40w', 25: 'ZPqMsHmZ7DE', 24: 'qwdA-5RgiLg', 23: 'aLlCW8gPTt4', 22: 'Sl3lcMSOiEc', 21: 'ChWZfILOQ2Q', 20: 'wepIiJLEmms', 1: 'UIzM42mETm4'};
+var ch = 0, seenCh = 0, heard = false, mutedAt = 0; // ch: the channel picked (0 is the newest). seenCh: the episode YouTube says is on.
+function channels() {
+  var a = Object.keys(VIDS).map(Number).sort(function (x, y) { return y - x; }), top = latestEp && latestEp.n || 0;
+  for (var n = a[0] + 1; n <= top; n++) a.unshift(n);
+  return a;
 }
-function watch(quiet) {
-  if (!quiet) { stopRadio(); redeck(); save('tvoff', 0); $('.hero').classList.add('watch'); $('.tv').scrollIntoView({block: 'nearest'}); }
-  muted = !!quiet; begun = false;
-  var tube = $('.tube'); tvControls(); paintRadio();
+function onCh() { return seenCh || ch || channels()[0]; }
+function tvOn() { return !!($('.screen') || $('.snow') || $('.tuning')); }
+function tune(by) {
+  var c = channels(), i = c.indexOf(onCh()), to = c[(Math.max(i, 0) + by + c.length) % c.length];
+  watch(tvOn() && muted, to);
+}
+function videoUrl(quiet) {
+  var i = channels().indexOf(ch), id = i > 0 && VIDS[ch];
+  return 'https://www.youtube-nocookie.com/embed/' + (id ? id + '?' : 'videoseries?list=' + VIDEOS + (i > 0 ? '&index=' + (i + 1) : '') + '&') + 'autoplay=1' + (quiet ? '&mute=1' : '') +
+    '&cc_load_policy=1&playsinline=1&rel=0&enablejsapi=1&origin=' + encodeURIComponent(location.origin);
+}
+function tvControls() {
+  $('.controls').innerHTML = (muted ? '<button class="btn main" data-radio="sound">Turn on sound</button>' : '') +
+    '<div class="what"><b data-title></b><span class="muted" data-quiet></span></div><div class="chan" role="group" aria-label="Channel"><button class="btn" data-radio="chdown" aria-label="Older episode">−</button><span class="mono" data-chan aria-live="polite"></span><button class="btn" data-radio="chup" aria-label="Newer episode">+</button></div>' +
+    '<div class="opts"><button class="btn" data-radio="unwatch">Turn off the TV</button><a class="btn" data-songs href="#/">Grade these songs</a>' + (muted ? '<button class="btn" data-radio="toggle" data-newest>Audio only</button>' : '') + '</div>';
+}
+// quiet: start without sound. to: a channel, when someone turned the knob.
+function watch(quiet, to) {
+  var swap = to && tvOn();
+  if (swap) ($('.screen') || $('.tube')).outerHTML = '<div class="tube tuning"></div>'; // the old video is gone before the static shows
+  else if (!quiet) { stopRadio(); redeck(); save('tvoff', 0); $('.hero').classList.add('watch'); $('.tv').scrollIntoView({block: 'nearest'}); }
+  ch = to || 0; seenCh = 0; muted = !!quiet; heard = !quiet; begun = rolling = false;
+  var tube = $('.tube'); if (!swap) tvControls();
   if (!calm.matches) snow(tube);
+  if (to && !swap) $('.knob.big').focus({preventScroll: true});
+  paintRadio();
   setTimeout(function () {
-    if (!tube.isConnected) return; // turned off or left the page during the static
-    tube.outerHTML = '<iframe class="screen" title="Video: the latest episode of The Vinyl Curriculum" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube-nocookie.com/embed/videoseries?list=' + VIDEOS + '&autoplay=1' + (quiet ? '&mute=1' : '') + '&cc_load_policy=1&playsinline=1&rel=0&enablejsapi=1&origin=' + encodeURIComponent(location.origin) + '"></iframe>';
+    if (!tube.isConnected) return; // turned off, changed again or left the page during the static
+    tube.outerHTML = '<iframe class="screen" title="Video: episode ' + onCh() + ' of The Vinyl Curriculum" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" src="' + videoUrl(quiet) + '"></iframe>';
     var f = $('.screen');
     f.onload = function () { f.contentWindow.postMessage('{"event":"listening","id":1}', 'https://www.youtube-nocookie.com'); // asks YouTube to say when it's playing or paused
       // Phones sometimes load the video without starting it, so ask again.
       [800, 2500].forEach(function (ms) { setTimeout(function () { if (f.isConnected && !rolling && !begun) tell('playVideo'); }, ms); });
     };
-    if (!quiet) f.focus({preventScroll: true});
+    if (!quiet && !to) f.focus({preventScroll: true});
     paintRadio();
-  }, calm.matches ? 0 : quiet ? 1600 : 700);
+  }, calm.matches ? 0 : quiet && !to ? 1600 : 700);
 }
 // Starts the TV without sound once at least half of it can be seen. Not for anyone who turned it off,
 // asked their device for less motion or less data, or is already listening.
@@ -93,15 +121,17 @@ function autoTV() {
   eye.observe(tv); document.addEventListener('visibilitychange', start);
 }
 function soundOn() {
-  muted = false; tell('unMute'); tell('setVolume', [100]); tell('seekTo', [0, true]); tell('playVideo');
+  muted = false; tell('unMute'); tell('setVolume', [100]); if (!heard) tell('seekTo', [0, true]); heard = true; tell('playVideo');
   $('.hero').classList.add('watch'); tvControls(); paintRadio(); $('.tv').scrollIntoView({block: 'nearest'}); $('.controls button').focus({preventScroll: true});
 }
 window.addEventListener('message', function (ev) {
   var f = $('.screen'); if (!f || ev.source !== f.contentWindow || ev.origin !== 'https://www.youtube-nocookie.com') return;
   var d; try { d = JSON.parse(ev.data); } catch (e) { return; }
   var s = d && d.info && typeof d.info === 'object' ? d.info.playerState : undefined;
+  var on = d && d.info && d.info.videoData && /^Ep\.?\s*0*(\d+)/i.exec(d.info.videoData.title || '');
+  if (on && +on[1] !== seenCh) { seenCh = +on[1]; paintRadio(); }
   // Someone used YouTube's own sound button.
-  if (muted && d && d.info && d.info.muted === false && $('.screen')) { muted = false; $('.hero').classList.add('watch'); tvControls(); }
+  if (muted && Date.now() - mutedAt > 1500 && d && d.info && d.info.muted === false && $('.screen')) { muted = false; heard = true; $('.hero').classList.add('watch'); tvControls(); paintRadio(); }
   if (s !== undefined) { rolling = s === 1 || s === 3; if (s === 1) begun = true; paintRadio(); }
 });
 function skip(by) { if (cued) radio.currentTime = Math.min(lengthOf(), Math.max(0, radio.currentTime + by)); }
@@ -111,8 +141,16 @@ function paintRadio() {
   var playing = !radio.paused, len = lengthOf(), at = radio.currentTime || 0, home = route().page === 'home', deck = $('.deck');
   document.body.classList.toggle('playing', playing && !still);
   if (deck) { deck.offsetWidth; deck.classList.toggle('out', !!cued); } // reading the width first lets the record slide out
-  if ($('[data-title]')) $('[data-title]').textContent = latestEp ? latestEp.t : 'The latest episode';
-  if ($('[data-quiet]')) $('[data-quiet]').textContent = rolling ? 'Playing without sound' : begun ? 'Paused' : $('.snow') ? 'Warming up…' : 'Press play on the screen if it doesn’t start';
+  if ($('[data-title]')) {
+    var n = onCh(), ep = epOf(n), c = channels();
+    $('[data-title]').textContent = ep ? ep.t : latestEp && latestEp.n === n ? latestEp.t : 'Episode ' + n;
+    if ($('[data-chan]').textContent !== 'Ch ' + n) $('[data-chan]').textContent = 'Ch ' + n;
+    $('[data-songs]').href = '#/' + n; $('[data-songs]').hidden = !songsOf(n).length;
+    if ($('[data-newest]')) $('[data-newest]').hidden = n !== c[0];
+    $('.knob.big').style.transform = 'rotate(' + (65 + 30 * Math.max(0, c.indexOf(n))) + 'deg)';
+    var v = $('.knob:not(.big)'); v.style.transform = muted ? '' : 'rotate(120deg)'; v.setAttribute('aria-label', muted ? 'Turn on the sound' : 'Turn off the sound'); v.title = v.getAttribute('aria-label');
+  }
+  if ($('[data-quiet]')) $('[data-quiet]').textContent = rolling ? (muted ? 'Playing without sound' : 'Playing') : begun ? 'Paused' : $('.snow') ? ($('.tuning') ? 'Changing channels…' : 'Warming up…') : 'Press play on the screen if it doesn’t start';
   if ($('.tv')) $('.tv').classList.toggle('on', rolling);
   dock.hidden = !cued || home;
   if (!dock.hidden && !dock.firstChild) dock.innerHTML = '<button class="go" data-radio="toggle"></button><a href="#/"><b>' + esc(cued.t) + '</b></a><span class="muted" data-time></span><button class="shut" data-radio="stop" aria-label="Close the player">×</button>';
@@ -123,7 +161,9 @@ function paintRadio() {
 document.addEventListener('click', function (ev) {
   var b = ev.target.closest && ev.target.closest('[data-radio]'); if (!b) return;
   var what = b.dataset.radio;
-  if (what === 'still') { still = !still; b.setAttribute('aria-pressed', still); } else if (what === 'watch') watch(); else if (what === 'sound') soundOn(); else if (what === 'unwatch') { save('tvoff', 1); $('.hero').classList.remove('watch'); redeck(); $('.controls .go').focus(); }
+  if (what === 'still') { still = !still; b.setAttribute('aria-pressed', still); } else if (what === 'watch') watch(); else if (what === 'sound') soundOn(); else if (what === 'chdown') tune(1); else if (what === 'chup') tune(-1);
+  else if (what === 'volume') { if (!$('.screen')) { if (!tvOn()) watch(); } else if (muted) soundOn(); else { tell('mute'); muted = true; mutedAt = Date.now(); tvControls(); } }
+  else if (what === 'short') openShort(+b.dataset.i); else if (what === 'shortx') $('.reel').close(); else if (what === 'unwatch') { save('tvoff', 1); $('.hero').classList.remove('watch'); redeck(); $('.controls .go').focus(); }
   else if (what === 'toggle') { var first = !cued; toggleRadio(); if (first && $('.deck')) { redeck(); $('.controls .go').focus(); } } else if (what === 'back') skip(-15); else if (what === 'ahead') skip(30);
   else stopRadio();
   paintRadio();
@@ -162,4 +202,38 @@ function hangWall() {
   if (wallStart || !window.IntersectionObserver) return;
   box.classList.add('wait2');
   new IntersectionObserver(function (seen, me) { if (seen.some(function (x) { return x.isIntersecting; })) { me.disconnect(); if (box.isConnected) { wallStart = 1; box.classList.replace('wait2', 'rise'); } } }, {threshold: 0.15}).observe(box);
+}
+
+/* ---- Shorts ----
+   The pictures are in shorts/<video id>.webp. "Play the newest" uses YouTube's own list of the channel's Shorts, so it stays current. */
+var SHORTS = [["LACDqo2kibg", "Logan broke his neck!?"],
+  ["20espajpsjQ", "Lawn Mowing to R.E.M."],
+  ["C6lLoKEoUqM", "Seeing Public Enemy Between Classes"],
+  ["yPztxXRUSRA", "Legal Disclaimer for the boss"],
+  ["eics_oTD39w", "Bad Lyrics"],
+  ["ecVUkMlcEqk", "It's a Dance Off"],
+  ["euIUaqpYJVc", "Married. Volleyball coaches. Very different playlists."],
+  ["IwxXWqkocuM", "Banana Disrespect"],
+  ["ThthnrYF90c", "Logan's Music ADHD"],
+  ["NhpPCjyBrg4", "Taylor Swift’s Exes: Inspiration for the Hits?"],
+  ["N1aa4LGaXnw", "Logan’s High Kick"],
+  ["W0E--LS2lJQ", "(Logan’s) Wedding Songs"]];
+function shortsRow() {
+  return '<section class="shorts"><div class="muralhead"><div><h2>Shorts</h2><p class="muted">The best minute of the show, several times over.</p></div><div class="links"><button class="btn" data-radio="short" data-i="-1">Play the newest</button><a class="btn"' + out('https://www.youtube.com/@VinylCurriculum/shorts') + '>All Shorts</a></div></div><ul class="reels">' +
+    SHORTS.map(function (s, i) { return '<li><button data-radio="short" data-i="' + i + '"><img src="shorts/' + s[0] + '.webp" alt="" width="270" height="480" loading="lazy"><span>' + esc(s[1]) + '</span></button></li>'; }).join('') + '</ul></section>';
+}
+function openShort(i) {
+  var d = $('.reel'), s = SHORTS[i], name = s ? s[1] : 'The newest Shorts';
+  if (!d) {
+    d = document.createElement('dialog'); d.className = 'reel'; d.setAttribute('aria-labelledby', 'reelname'); document.body.appendChild(d);
+    d.addEventListener('close', function () { if (!d.open) d.innerHTML = ''; }); // also stops the video
+    d.addEventListener('click', function (ev) { if (ev.target === d) d.close(); });
+    addEventListener('hashchange', function () { if (d.open) d.close(); });
+  }
+  tell('pauseVideo'); radio.pause(); player.pause();
+  d.innerHTML = '<div class="reelin"><iframe title="Short: ' + esc(name) + '" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube-nocookie.com/embed/' +
+    (s ? s[0] + '?' : 'videoseries?list=UUSH' + VIDEOS.slice(4) + '&') + 'autoplay=1&playsinline=1&rel=0&cc_load_policy=1"></iframe><div class="reelbar"><h2 id="reelname">' + esc(name) + '</h2>' +
+    (s ? '<button class="btn" data-radio="short" data-i="' + (i + SHORTS.length - 1) % SHORTS.length + '">Previous</button><button class="btn" data-radio="short" data-i="' + (i + 1) % SHORTS.length + '">Next</button>' : '') + '<button class="btn" data-radio="shortx">Close</button></div></div>';
+  if (!d.open) d.showModal();
+  (d.querySelectorAll('[data-radio=short]')[1] || d.querySelector('[data-radio=shortx]')).focus();
 }
