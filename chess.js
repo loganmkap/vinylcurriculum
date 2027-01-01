@@ -245,7 +245,7 @@ function chessLobby() {
 function chessGame(h) {
   var host = CHESS_HOSTS[h], GLYPH = ' ♟♞♝♜♛♚', sel = -1, drag = null, ghost = false, shownChat = null, announced = 0, M;
   function glyph(k) { return GLYPH[k] + '\ufe0e'; }
-  view.innerHTML = '<div class="page match"><div class="top"><a class="btn" href="#/chess">Opponents</a><span></span><button class="btn" id="back" type="button">Take back</button><button class="btn" id="resign" type="button">Resign</button></div>' +
+  view.innerHTML = '<div class="page match"><h1 class="hush">Chess against ' + host.name + '</h1><div class="top"><a class="btn" href="#/chess">Opponents</a><span></span><button class="btn" id="back" type="button">Take back</button><button class="btn" id="resign" type="button">Resign</button></div>' +
     '<div class="who foerow">' + chessFace(h) + '<div><b>' + host.name + ' <small>' + host.rating + ' · bot</small></b><div class="taken"></div></div><span class="state muted"></span></div>' +
     '<div class="board" role="group" aria-label="Chess board"></div>' +
     '<div class="chat" role="log" aria-label="Chat with ' + host.name + '" tabindex="0"></div><div class="under"></div>' +

@@ -41,6 +41,7 @@ function loadFeed() {
   if (hold()) { setTimeout(loadFeed, hold()); return; }
   asked();
   jsonp('https://itunes.apple.com/lookup?id=1824525754&entity=podcastEpisode&limit=200', function (d) {
+    newest((d && d.results) || []);
     ((d && d.results) || []).forEach(function (e) {
       // The show's own artwork.
       if (e.kind === 'podcast' && /^https:/.test(e.artworkUrl600 || '')) { cover = e.artworkUrl600; save('cover', cover); }
@@ -148,7 +149,7 @@ function info(s) {
     return;
   }
   el.innerHTML = '<h2>Charts and song info</h2>' + (o.c.length ? '<div class="chips">' + o.c.map(function (c) { return '<span class="chip ' + c[1] + '">' + esc(c[0]) + '</span>'; }).join('') + '</div>' : '') +
-    (o.f.length ? '<dl class="facts">' + o.f.map(function (f) { return '<dt>' + f[0] + '</dt><dd>' + esc(f[1]) + '</dd>'; }).join('') + '</dl><p class="note">From Wikipedia: ' + [o.u, o.v].filter(Boolean).map(function (t) { return '<a' + out(wikiUrl(t)) + '>' + esc(t) + '</a>'; }).join(', ') + '</p>' : '<p class="muted">Nothing on Wikipedia for this one.</p>');
+    (o.f.length ? '<dl class="facts">' + o.f.map(function (f) { return '<dt>' + f[0] + '</dt><dd>' + esc(f[1]) + '</dd>'; }).join('') + '</dl><p class="note">From Wikipedia: ' + [o.u, o.v].filter(Boolean).map(function (t) { return '<a' + out(wikiUrl(t)) + '>' + esc(t) + '</a>'; }).join(', ') + '. Text used under <a' + out('https://creativecommons.org/licenses/by-sa/4.0/') + '>CC BY-SA 4.0</a>, shortened.</p>' : '<p class="muted">Nothing on Wikipedia for this one.</p>');
 }
 // What an episode's artists have in common: birthdays, years, awards and schools.
 function connect(n) {
@@ -223,7 +224,7 @@ function song() {
     badge(c.length ? 'Listeners (' + c.length + ')' : 'Listeners', c.length ? letter(avg(c)) : '') + badge('You', mine[s.k], 'you') +
     '</div><div class="panel"><h2>What’s your grade?</h2><div class="keys">' +
     KEYS.map(function (g) { return '<button data-g="' + g + '" aria-pressed="' + (mine[s.k] === g) + '">' + g + '</button>'; }).join('') +
-    '</div><div class="nick"><label for="nick">Nickname</label><input type="text" id="nick" maxlength="24" autocomplete="nickname" placeholder="Optional" value="' + esc(read('nick', '')) + '"></div><p class="note" role="status">' + esc(note) + '</p></div><div class="panel" id="info"></div>';
+    '</div><div class="nick"><label for="nick">Nickname</label><input type="text" id="nick" maxlength="24" autocomplete="nickname" placeholder="Optional" aria-describedby="nickhint" value="' + esc(read('nick', '')) + '"></div><p class="muted hint" id="nickhint">Your grades count toward the public averages. A nickname can appear on the site, so don’t use your full name. <a href="#/privacy">Privacy</a></p><p class="note" role="status">' + esc(note) + '</p></div><div class="panel" id="info"></div>';
   artOn($('.now .art'), art[s.k], 1); songLinks(); info(s); note = '';
   $('#nick').onchange = function () { save('nick', this.value.trim()); };
   $('.keys').onclick = function (ev) { var b = ev.target.closest('button'); if (b) grade(s, b.dataset.g); };
@@ -275,16 +276,18 @@ function side() {
 /* ---- Home ---- */
 function latest() { return data.episodes.find(function (e) { return songsOf(e.n).length; }); }
 function home() {
+  if ($('.screen')) return; // don't interrupt a video that's playing
   var e = latest(), ss = songsOf(e.n), f = feed[e.n];
   var fight = data.songs.filter(function (s) { return s.g[0] && s.g[1]; }).sort(function (a, b) { return Math.abs(P[b.g[0]] - P[b.g[1]]) - Math.abs(P[a.g[0]] - P[a.g[1]]); }).slice(0, 12);
   fight = fight[Math.floor(Date.now() / 864e5) % fight.length];
-  view.innerHTML = '<div class="page home"><div class="hero"><div><h1>Jim brings the records. Logan grades them. Your turn.</h1><p>The Vinyl Curriculum is a weekly music podcast where every episode is a lesson in a new era, genre or artist. Hear the songs, see the hosts’ grades, and add your own.</p><div class="links"><a class="btn main" href="#/grade">Grade the latest episode</a><a class="btn" id="hear"' + out(f ? f.u : 'https://podcasts.apple.com/us/podcast/the-vinyl-curriculum/id1824525754') + '>Listen to it</a></div></div>' +
-    '<a class="wall" href="#/' + e.n + '" aria-label="Open episode ' + e.n + ', ' + esc(e.t) + '"><span class="art' + (cover ? '" style="background-image:url(&quot;' + esc(cover) + '&quot;)"' : ' none"') + '></span></a></div>' +
+  view.innerHTML = '<div class="page home"><div class="hero"><div><h1>Jim brings the records. Logan grades them. Your turn.</h1><p>The Vinyl Curriculum is a weekly music podcast where every episode is a lesson in a new era, genre or artist. Hear the songs, see the hosts’ grades, and add your own.</p><div class="links"><a class="btn main" href="#/grade">Grade the latest episode</a><a class="btn" ' + out(f ? f.u : 'https://podcasts.apple.com/us/podcast/the-vinyl-curriculum/id1824525754') + '>Apple Podcasts</a></div></div>' +
+    recordPlayer() + '</div>' +
     '<div class="trio"><a class="panel" href="#/' + e.n + '"><h2>Latest episode</h2><p class="big">' + esc(e.t) + '</p><p class="muted">Episode ' + e.n + (e.w ? ' with ' + esc(e.w) : '') + ', ' + ss.length + ' songs</p></a>' +
     '<a class="panel" href="#/chess"><h2>Chess</h2><p class="big">Play Logan or Jim</p><p class="muted">Two bots that play and talk like the hosts</p></a>' +
     (fight ? '<a class="panel" href="' + link(fight) + '"><h2>Argument of the day</h2><p class="big">' + esc(fight.t) + '</p><p class="muted">Logan gave it ' + fight.g[0] + '. Jim gave it ' + fight.g[1] + '. Who’s right?</p></a>' : '') + '</div>' +
-    '<h2 class="term">Recent episodes</h2><div class="cards">' + data.episodes.slice(1, 7).map(card).join('') + '</div><p class="links"><a class="btn" href="#/episodes">All ' + data.episodes.length + ' episodes</a><a class="btn" href="#/stats">See the stats</a></p>' +
-    '<footer><p>' + [['Apple Podcasts', 'https://podcasts.apple.com/us/podcast/the-vinyl-curriculum/id1824525754'], ['Spotify', 'https://open.spotify.com/show/0n7vC1gHj9lV7riPteKLLi'], ['YouTube', 'https://www.youtube.com/@VinylCurriculum'], ['Instagram', 'https://www.instagram.com/vinylcurriculum'], ['TikTok', 'https://www.tiktok.com/@vinylcurriculum'], ['Facebook', 'https://www.facebook.com/share/1GLQY2zNQz/']].map(function (l) { return '<a' + out(l[1]) + '>' + l[0] + '</a>'; }).join('') + '<a href="mailto:vinylcurriculum@gmail.com">Email</a></p><p class="muted">The show does not claim ownership of copyrighted music played during the program.</p></footer></div>';
+    gradeWall() + '<h2 class="term">Recent episodes</h2><div class="cards">' + data.episodes.slice(1, 7).map(card).join('') + '</div><p class="links"><a class="btn" href="#/episodes">All ' + data.episodes.length + ' episodes</a><a class="btn" href="#/stats">See the stats</a></p>' +
+    '<footer><p>' + [['Apple Podcasts', 'https://podcasts.apple.com/us/podcast/the-vinyl-curriculum/id1824525754'], ['Spotify', 'https://open.spotify.com/show/0n7vC1gHj9lV7riPteKLLi'], ['YouTube', 'https://www.youtube.com/@VinylCurriculum'], ['Instagram', 'https://www.instagram.com/vinylcurriculum'], ['TikTok', 'https://www.tiktok.com/@vinylcurriculum'], ['Facebook', 'https://www.facebook.com/share/1GLQY2zNQz/']].map(function (l) { return '<a' + out(l[1]) + '>' + l[0] + '</a>'; }).join('') + '<a href="mailto:vinylcurriculum@gmail.com">Email</a><a href="#/privacy">Privacy and accessibility</a></p><p class="muted">The show does not claim ownership of copyrighted music played during the program.</p></footer></div>';
+  paintRadio(); hangWall();
 }
 function card(e) {
   var ss = songsOf(e.n), a = avg(pts(ss.map(function (s) { return s.g[0]; })));
@@ -303,7 +306,7 @@ function gradePage() {
   view.innerHTML = '<div class="page"><h1>Grade the latest episode</h1><p class="muted">Grade every song, then submit to see what Logan and Jim gave them and whose taste is closer to yours.</p>' +
     '<div class="gradehead"><div><h2>' + esc(e.t) + '</h2><p class="muted">' + about + ', ' + ss.length + ' songs</p></div></div><ol class="ballot">' + ss.map(function (s) {
       return '<li data-k="' + s.k + '"><div class="what"><b>' + esc(s.t) + '</b><span class="muted">' + esc(s.a) + '</span></div><div class="pickg">' + KEYS.map(function (g) { return '<button data-g="' + g + '" aria-pressed="' + (mark(s) === g) + '" aria-label="' + g + ' for ' + esc(s.t) + '">' + g + '</button>'; }).join('') + '</div></li>';
-    }).join('') + '</ol><div class="nick"><label for="nick">Nickname</label><input type="text" id="nick" maxlength="24" autocomplete="nickname" placeholder="Optional" value="' + esc(read('nick', '')) + '"></div><div class="turnin"><p class="muted" id="left" role="status"></p><button class="btn main" id="submit">Submit grades</button></div></div>';
+    }).join('') + '</ol><div class="nick"><label for="nick">Nickname</label><input type="text" id="nick" maxlength="24" autocomplete="nickname" placeholder="Optional" aria-describedby="nickhint" value="' + esc(read('nick', '')) + '"><p class="muted hint" id="nickhint">Your grades count toward the public averages. A nickname can appear on the site, so don’t use your full name. <a href="#/privacy">Privacy</a></p></div><div class="turnin"><p class="muted" id="left" role="status"></p><button class="btn main" id="submit">Submit grades</button></div></div>';
   function count() {
     var n = left();
     $('#submit').disabled = n > 0;
@@ -402,7 +405,24 @@ function songsPage() {
   $('#q').oninput = $('#by').onchange = draw; draw();
 }
 
+/* ---- Privacy and accessibility ---- */
+function privacyPage() {
+  var mail = '<a href="mailto:vinylcurriculum@gmail.com">vinylcurriculum@gmail.com</a>';
+  view.innerHTML = '<div class="page prose"><h1>Privacy and accessibility</h1><p class="muted">Last updated January 1, 2027</p>' +
+    '<h2>What we save when you grade a song</h2><p>Your grade, the song, the time, your nickname if you typed one, and a random code that stands for your browser. The code lets you change a grade later without signing up. We keep this in a private Google Sheet.</p><p>Anyone can see the grade totals. The nicknames of the most active listeners also appear on the Stats page, so please don’t use your full name.</p>' +
+    '<h2>What stays on your device</h2><p>Your own grades, chess games, light or dark mode, and saved song details are kept in your browser. Clearing this site’s data in your browser removes them.</p>' +
+    '<h2>Other services this site uses</h2><p>The site has no ads and no visitor tracking of its own. Some parts come from other companies, which can see your internet address when your browser asks for them, and have their own privacy policies:</p><ul><li>GitHub hosts the site, and Carrd hosts our logo</li><li>Google supplies the fonts and stores the grades</li><li>Apple supplies podcast details, album art and song clips</li><li>Wikipedia supplies song facts</li><li>YouTube shows the episode video, only after you press play</li><li>Spotify’s podcast service streams the episode if you choose audio only</li></ul>' +
+    '<h2>Remove your grades</h2><p>Email ' + mail + ' with the nickname you used, and we’ll take your grades out. If you didn’t use one, tell us which songs you graded and when.</p>' +
+    '<h2>Accessibility</h2><p>We want everyone to be able to use this site, and we aim to meet the Web Content Accessibility Guidelines (WCAG) 2.2, level AA. If something doesn’t work for you, or you need something in another format, email ' + mail + ' and tell us which page you were on.</p>' +
+    '<h2>Copyright</h2><p>Songs, album art and artist names belong to their owners. If you own something here and have a concern, email ' + mail + '.</p></div>';
+}
+
 /* ---- Stats ---- */
+// The same numbers as a chart, for anyone who can't see or hover over it.
+function numbers(head, rows) {
+  return '<details class="numbers"><summary>See the numbers</summary><table><thead><tr>' + head.map(function (h) { return '<th scope="col">' + h + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    rows.map(function (r) { return '<tr><th scope="row">' + r[0] + '</th>' + r.slice(1).map(function (c) { return '<td class="g">' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></details>';
+}
 function stats() {
   var S = data.songs, L = pts(S.map(function (s) { return s.g[0]; })), J = pts(S.map(function (s) { return s.g[1]; }));
   var C = []; S.forEach(function (s) { C = C.concat(crowdPts(s)); });
@@ -425,9 +445,9 @@ function stats() {
     names.forEach(function (n, i) { var a = avg(pts(songsOf(e.n).map(function (s) { return s.g[2 + i]; }))); guests.push({n: n, e: e, a: a == null && e.g[2] ? P[e.g[2]] : a}); });
   });
   view.innerHTML = '<div class="page"><h1>Stats</h1><div class="tiles">' + tile(S.length, 'songs played') + tile(data.episodes.length, 'episodes') + tile(letter(avg(L)), 'Logan’s average') + tile(letter(avg(J)), 'Jim’s average') + tile(C.length, 'listener grades') + '</div><div class="grid2">' +
-    '<div class="panel wide"><h2>Who’s the tougher grader?</h2><p class="muted">Share of each person’s grades, by letter</p><div class="legend">' + who.map(function (w, i) { return '<span><i style="background:var(--c' + i + ')"></i>' + w[0] + '</span>'; }).join('') + '</div><div class="cols">' +
-    bands.map(function (b, k) { return '<div class="col">' + who.map(function (w, i) { return '<i style="background:var(--c' + i + ');height:' + (94 * dist[i][k] / max) + '%" data-tip="' + w[0] + ': ' + Math.round(dist[i][k]) + '% ' + b + ' grades"></i>'; }).join('') + '</div>'; }).join('') + '</div><div class="axis">' + bands.map(function (b) { return '<span>' + b + '</span>'; }).join('') + '</div></div>' +
-    '<div class="panel wide"><h2>Logan’s average, episode by episode</h2><p class="muted">Pick a bar to open that episode</p><div class="cols eps">' + eps.map(function (x) { return '<a href="#/' + x.e.n + '" aria-label="Episode ' + x.e.n + ', ' + letter(x.a) + '" data-tip="Ep ' + x.e.n + ': ' + esc(x.e.t) + ', ' + letter(x.a) + '"><i style="height:' + (x.a / 4.3 * 100) + '%"></i></a>'; }).join('') + '</div><div class="axis"><span style="text-align:left">Ep ' + (eps[0] || {e: {}}).e.n + '</span><span style="text-align:right">Ep ' + (eps[eps.length - 1] || {e: {}}).e.n + '</span></div></div>' +
+    '<div class="panel wide"><h2>Who’s the tougher grader?</h2><p class="muted">Share of each person’s grades, by letter</p><div class="legend">' + who.map(function (w, i) { return '<span><i style="background:var(--c' + i + ')"></i>' + w[0] + '</span>'; }).join('') + '</div><div class="cols" aria-hidden="true">' +
+    bands.map(function (b, k) { return '<div class="col">' + who.map(function (w, i) { return '<i style="background:var(--c' + i + ');height:' + (94 * dist[i][k] / max) + '%" data-tip="' + w[0] + ': ' + Math.round(dist[i][k]) + '% ' + b + ' grades"></i>'; }).join('') + '</div>'; }).join('') + '</div><div class="axis" aria-hidden="true">' + bands.map(function (b) { return '<span>' + b + '</span>'; }).join('') + '</div>' + numbers(['Grade'].concat(who.map(function (w) { return w[0]; })), bands.map(function (b, k) { return [b].concat(who.map(function (w, i) { return Math.round(dist[i][k]) + '%'; })); })) + '</div>' +
+    '<div class="panel wide"><h2>Logan’s average, episode by episode</h2><p class="muted">Oldest to newest</p><div class="cols eps" aria-hidden="true">' + eps.map(function (x) { return '<span data-tip="Ep ' + x.e.n + ': ' + esc(x.e.t) + ', ' + letter(x.a) + '"><i style="height:' + (x.a / 4.3 * 100) + '%"></i></span>'; }).join('') + '</div><div class="axis" aria-hidden="true"><span style="text-align:left">Ep ' + (eps[0] || {e: {}}).e.n + '</span><span style="text-align:right">Ep ' + (eps[eps.length - 1] || {e: {}}).e.n + '</span></div>' + numbers(['Episode', 'Logan’s average'], eps.map(function (x) { return ['<a href="#/' + x.e.n + '">' + x.e.n + ', ' + esc(x.e.t) + '</a>', letter(x.a)]; })) + '</div>' +
     '<div class="panel"><h2>Top of the class</h2><p class="muted">Highest average, with at least three grades</p>' + rows(best, function (s) { return letter(avg(pts(s.g).concat(crowdPts(s)))); }) + '</div>' +
     '<div class="panel"><h2>Biggest arguments</h2><p class="muted">Where Logan and Jim are furthest apart</p>' + rows(split, function (s) { return 'L ' + s.g[0] + ' &nbsp;J ' + s.g[1]; }) + '</div>' +
     '<div class="panel wide"><h2>Guests</h2><p class="muted">Who sat in, and how they graded their episode’s songs</p><ul class="list two">' + guests.map(function (x) { return '<li><a href="#/' + x.e.n + '"><span>' + esc(x.n) + '<small>Ep ' + x.e.n + ': ' + esc(x.e.t) + '</small></span><span class="g">' + (x.a == null ? '' : letter(x.a)) + '</span></a></li>'; }).join('') + '</ul></div>' +
@@ -439,18 +459,24 @@ function stats() {
 function route() {
   var h = location.hash.replace(/^#\/?/, '').split('/');
   if (h[0] === 'live') h[0] = 'grade'; // the page's old address
-  return /^(grade|episodes|songs|stats|chess)$/.test(h[0]) ? {page: h[0]} : +h[0] ? {page: 'show', n: +h[0], k: h[1]} : {page: 'home'};
+  return /^(grade|episodes|songs|stats|chess|privacy)$/.test(h[0]) ? {page: h[0]} : +h[0] ? {page: 'show', n: +h[0], k: h[1]} : {page: 'home'};
 }
 function go(stay) {
   var r = route(), tab = r.page === 'show' ? 'episodes' : r.page; if (!data.songs.length) return;
   document.querySelectorAll('nav a').forEach(function (a) { if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   tip.hidden = true;
+  var ep = r.page === 'show' && epOf(r.n);
+  var name = {grade: 'Grade songs', episodes: 'Episodes', songs: 'Grade book', stats: 'Stats', chess: 'Chess', privacy: 'Privacy and accessibility'}[r.page] || (ep && ep.t);
+  document.title = name ? name + ' | The Vinyl Curriculum' : 'The Vinyl Curriculum | Every episode, every song, every grade';
   if (r.page !== 'show') { player.pause(); cur = null; shown = 0; }
-  var draw = r.page === 'show' ? function () { show(r.n, r.k); } : {home: home, grade: gradePage, episodes: episodes, songs: songsPage, stats: stats, chess: chessPage}[r.page];
+  var draw = r.page === 'show' ? function () { show(r.n, r.k); } : {home: home, grade: gradePage, episodes: episodes, songs: songsPage, stats: stats, chess: chessPage, privacy: privacyPage}[r.page];
   if (stay === true) { if (r.page !== 'chess') keep(draw); else if (!$('.page', view)) draw(); return; }
-  draw(); window.scrollTo(0, 0); view.scrollTop = 0;
+  draw(); window.scrollTo(0, 0); view.scrollTop = 0; paintRadio();
+  // Tell screen readers and keyboards that the page changed.
+  var h = $('h1', view); if (h) { h.tabIndex = -1; h.focus({preventScroll: true}); }
 }
 window.addEventListener('hashchange', go);
+$('.skip').onclick = function (ev) { ev.preventDefault(); view.focus(); };
 
 var tip = document.getElementById('tip');
 function tipOn(ev) {
@@ -460,6 +486,7 @@ function tipOn(ev) {
   var r = t.getBoundingClientRect(), x = ev.clientX || r.left, y = ev.clientY || r.top;
   tip.style.left = Math.min(x + 12, innerWidth - 250) + 'px'; tip.style.top = Math.max(8, y - 46) + 'px';
 }
+document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') tip.hidden = true; });
 document.addEventListener('mousemove', tipOn); document.addEventListener('focusin', tipOn);
 
 (function () {
