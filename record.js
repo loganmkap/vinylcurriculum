@@ -21,7 +21,7 @@ function lengthOf() { return isFinite(radio.duration) && radio.duration || (onAi
 // An old TV. Everything is drawn around the video and nothing covers it, as YouTube requires.
 function television() {
   return '<div class="tv"><svg class="ears" viewBox="0 0 300 90" aria-hidden="true"><path d="M140 88 62 8M160 88 250 14" stroke="#8d8a84" stroke-width="4" stroke-linecap="round"/><circle cx="62" cy="8" r="6" fill="#c9c4ba"/><circle cx="250" cy="14" r="6" fill="#c9c4ba"/><path d="M118 90a32 22 0 0 1 64 0z" fill="#2b211a"/></svg>' +
-    '<div class="cabinet"><div class="bezel"><button class="tube" data-radio="watch" aria-label="Watch the latest episode" tabindex="-1"><span class="bars"></span>' + (cover ? '<img src="' + esc(cover) + '" alt="">' : '') + '</button></div>' +
+    '<div class="cabinet"><div class="bezel"><button class="tube" data-radio="watch" aria-label="Watch the latest episode" tabindex="-1"><span class="bars"></span>' + '<img class="wide" src="covers/' + (latestEp && latestEp.n || latest().n) + '-wide.webp" alt="">' + '</button></div>' +
     '<div class="panel2" aria-hidden="true"><i class="knob big"></i><i class="knob"></i><i class="grille"></i><i class="lamp"></i></div></div><div class="legs" aria-hidden="true"><i></i><i></i></div></div>';
 }
 function recordPlayer() {
@@ -30,7 +30,7 @@ function recordPlayer() {
     [190, 183, 177, 170, 164, 157, 148, 142, 135, 129, 122, 116, 107, 101, 95].map(function (r, i) { return '<circle cx="200" cy="200" r="' + r + '" fill="none" stroke="#fff" stroke-opacity="' + (i % 3 ? 0.07 : 0.16) + '"/>'; }).join('') +
     '<circle class="lab" cx="200" cy="200" r="82"/><path id="lp" fill="none" d="M200 139a61 61 0 1 1-.01 0"/><text textLength="372" lengthAdjust="spacingAndGlyphs"><textPath href="#lp">' + esc(ring) + '</textPath></text>' +
     (e && e.n ? '<text class="no" x="200" y="180" text-anchor="middle">' + e.n + '</text>' : '') + '<circle cx="200" cy="200" r="7" fill="#0c0c0e"/></svg><i class="sheen"></i></div>' +
-    '<button class="sleeve" data-radio="toggle" aria-label="Play or pause" tabindex="-1"><span class="art' + (cover ? '" style="background-image:url(&quot;' + esc(cover) + '&quot;)"' : ' none"') + '></span></button></div>') +
+    '<button class="sleeve" data-radio="toggle" aria-label="Play or pause" tabindex="-1"><span class="art' + '" style="background-image:url(covers/' + (onAir() && onAir().n || latest().n) + '.webp)' + (cover ? ',url(&quot;' + esc(cover) + '&quot;)' : '') + '"' + '></span></button></div>') +
     '<div class="controls">' + (cued ?
       '<button class="go" data-radio="toggle"></button><div class="what"><b>' + esc(e.t) + '</b><span class="muted" data-time></span></div><button class="btn" data-radio="back" aria-label="Back 15 seconds">−15</button><button class="btn" data-radio="ahead" aria-label="Ahead 30 seconds">+30</button><input type="range" data-seek min="0" max="1000" value="0" aria-label="Place in the episode">' :
       '<button class="go" data-radio="watch" aria-label="Watch the latest episode"></button><div class="what"><b>' + esc(e ? e.t : 'The latest episode') + '</b><span class="muted" data-time></span></div>' + (e ? '<button class="btn" data-radio="toggle">Audio only</button>' : '')) +

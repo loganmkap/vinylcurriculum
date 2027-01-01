@@ -265,7 +265,7 @@ function side() {
   function row(u, t) { return u ? '<li><a' + out(u) + '>' + t + '<span class="muted" aria-hidden="true">↗</span></a></li>' : ''; }
   function fin(n, g) { return g ? '<dt>' + n + '</dt><dd class="mono">' + g + '</dd>' : ''; }
   var g = e.g || [];
-  el.innerHTML = '<h2>' + esc(e.t) + '</h2><p class="muted">Episode ' + e.n + (e.w ? ' with ' + esc(e.w) : '') + '</p><dl>' + (f ? '<dt>Released</dt><dd>' + f.d + '</dd><dt>Length</dt><dd>' + f.m + ' min</dd>' : '') +
+  el.innerHTML = jacket(e.n) + '<h2>' + esc(e.t) + '</h2><p class="muted">Episode ' + e.n + (e.w ? ' with ' + esc(e.w) : '') + '</p><dl>' + (f ? '<dt>Released</dt><dd>' + f.d + '</dd><dt>Length</dt><dd>' + f.m + ' min</dd>' : '') +
     fin('Logan’s grade for the songs', g[0]) + fin('Jim’s grade for Logan', g[1]) + fin('Guest’s grade for the songs', g[2]) + '</dl>' +
     '<h3>Hear the episode</h3><ul>' + row(f && f.u, 'Apple Podcasts') + row('https://open.spotify.com/show/0n7vC1gHj9lV7riPteKLLi', 'Spotify') + row('https://www.youtube.com/@VinylCurriculum/search?query=' + encodeURIComponent(e.t), 'YouTube') + row('https://www.iheart.com/podcast/1333-the-vinyl-curriculum-284309048/', 'iHeartRadio') + row('https://music.amazon.com/podcasts/c1616092-0c70-4970-9ab7-5b198cf71f96/the-vinyl-curriculum', 'Amazon Music') + '</ul>' +
     (e.l.sp || e.l.am || e.l.yt ? '<h3>Hear the full songs</h3><ul>' + row(e.l.sp, 'Spotify playlist') + row(e.l.am, 'Apple Music playlist') + row(e.l.yt, 'YouTube playlist') + '</ul>' : '') +
@@ -285,13 +285,20 @@ function home() {
     '<div class="trio"><a class="panel" href="#/' + e.n + '"><h2>Latest episode</h2><p class="big">' + esc(e.t) + '</p><p class="muted">Episode ' + e.n + (e.w ? ' with ' + esc(e.w) : '') + ', ' + ss.length + ' songs</p></a>' +
     '<a class="panel" href="#/chess"><h2>Chess</h2><p class="big">Play Logan or Jim</p><p class="muted">Two bots that play and talk like the hosts</p></a>' +
     (fight ? '<a class="panel" href="' + link(fight) + '"><h2>Argument of the day</h2><p class="big">' + esc(fight.t) + '</p><p class="muted">Logan gave it ' + fight.g[0] + '. Jim gave it ' + fight.g[1] + '. Who’s right?</p></a>' : '') + '</div>' +
-    gradeWall() + '<h2 class="term">Recent episodes</h2><div class="cards">' + data.episodes.slice(1, 7).map(card).join('') + '</div><p class="links"><a class="btn" href="#/episodes">All ' + data.episodes.length + ' episodes</a><a class="btn" href="#/stats">See the stats</a></p>' +
+    gradeWall() + '<h2 class="term">Recent episodes</h2><div class="cards six">' + data.episodes.slice(1, 7).map(card).join('') + '</div><p class="links"><a class="btn" href="#/episodes">All ' + data.episodes.length + ' episodes</a><a class="btn" href="#/stats">See the stats</a></p>' +
     '<footer><p>' + [['Apple Podcasts', 'https://podcasts.apple.com/us/podcast/the-vinyl-curriculum/id1824525754'], ['Spotify', 'https://open.spotify.com/show/0n7vC1gHj9lV7riPteKLLi'], ['YouTube', 'https://www.youtube.com/@VinylCurriculum'], ['Instagram', 'https://www.instagram.com/vinylcurriculum'], ['TikTok', 'https://www.tiktok.com/@vinylcurriculum'], ['Facebook', 'https://www.facebook.com/share/1GLQY2zNQz/']].map(function (l) { return '<a' + out(l[1]) + '>' + l[0] + '</a>'; }).join('') + '<a href="mailto:vinylcurriculum@gmail.com">Email</a><a href="#/privacy">Privacy and accessibility</a></p><p class="muted">The show does not claim ownership of copyrighted music played during the program.</p></footer></div>';
   paintRadio(); hangWall(); autoTV();
 }
+// Each episode's square cover is covers/<number>.webp. An episode with no file yet shows the show's own artwork.
+function jacket(n, cls) { return '<img class="jacket' + (cls ? ' ' + cls : '') + '" src="covers/' + n + '.webp" alt="" width="500" height="500" loading="lazy">'; }
+document.addEventListener('error', function (ev) {
+  var i = ev.target; if (i.tagName !== 'IMG' || !i.matches('.jacket,.wide')) return;
+  i.classList.remove('wide');
+  if (cover && i.src !== cover) i.src = cover; else i.remove();
+}, true);
 function card(e) {
   var ss = songsOf(e.n), a = avg(pts(ss.map(function (s) { return s.g[0]; })));
-  return '<a class="card" href="#/' + e.n + '"><span class="num">' + e.n + '</span><b>' + esc(e.t) + '</b><span class="muted">' + (e.w ? 'with ' + esc(e.w) + '<br>' : '') + ss.length + ' songs' + (a == null ? '' : ', Logan’s average ' + letter(a)) + '</span></a>';
+  return '<a class="card" href="#/' + e.n + '"><span class="sleeve2">' + jacket(e.n) + '</span><span class="num">Episode ' + e.n + '</span><b>' + esc(e.t) + '</b><span class="muted">' + (e.w ? 'with ' + esc(e.w) + '<br>' : '') + ss.length + ' songs' + (a == null ? '' : ', Logan’s average ' + letter(a)) + '</span></a>';
 }
 
 /* ---- Grade songs: the latest episode ----
@@ -304,7 +311,7 @@ function gradePage() {
   var about = 'Episode ' + e.n + (e.w ? ' with ' + esc(e.w) : '');
   if (over) { results(e, ss, about); return; }
   view.innerHTML = '<div class="page"><h1>Grade the latest episode</h1><p class="muted">Grade every song, then submit to see what Logan and Jim gave them and whose taste is closer to yours.</p>' +
-    '<div class="gradehead"><div><h2>' + esc(e.t) + '</h2><p class="muted">' + about + ', ' + ss.length + ' songs</p></div></div><ol class="ballot">' + ss.map(function (s) {
+    '<div class="gradehead">' + jacket(e.n, 'small') + '<div><h2>' + esc(e.t) + '</h2><p class="muted">' + about + ', ' + ss.length + ' songs</p></div></div><ol class="ballot">' + ss.map(function (s) {
       return '<li data-k="' + s.k + '"><div class="what"><b>' + esc(s.t) + '</b><span class="muted">' + esc(s.a) + '</span></div><div class="pickg">' + KEYS.map(function (g) { return '<button data-g="' + g + '" aria-pressed="' + (mark(s) === g) + '" aria-label="' + g + ' for ' + esc(s.t) + '">' + g + '</button>'; }).join('') + '</div></li>';
     }).join('') + '</ol><div class="nick"><label for="nick">Nickname</label><input type="text" id="nick" maxlength="24" autocomplete="nickname" placeholder="Optional" aria-describedby="nickhint" value="' + esc(read('nick', '')) + '"><p class="muted hint" id="nickhint">Your grades count toward the public averages. A nickname can appear on the site, so don’t use your full name. <a href="#/privacy">Privacy</a></p></div><div class="turnin"><p class="muted" id="left" role="status"></p><button class="btn main" id="submit">Submit grades</button></div></div>';
   function count() {
@@ -346,7 +353,7 @@ function results(e, ss, about) {
   view.innerHTML = '<div class="page"><section class="verdict">' + (who === 'both' ? pic('logan') + pic('jim') : who ? pic(who) : '') + '<div><h1 id="verdict" tabindex="-1">' +
     (!who ? 'Your grades are in' : who === 'both' ? 'You’re right between Logan and Jim' : 'Your taste is closer to ' + (who === 'logan' ? 'Logan' : 'Jim') + '’s') + '</h1><p class="muted">' +
     (who ? 'You gave the same grade as Logan on ' + times(t.same[0]) + ' and as Jim on ' + times(t.same[1]) + '. On average you were ' + t.logan.toFixed(places) + ' grade points from Logan and ' + t.jim.toFixed(places) + ' from Jim.' : 'Logan and Jim’s grades for these songs aren’t posted yet.') + '</p></div></section>' +
-    '<div class="gradehead"><div><h2>' + esc(e.t) + '</h2><p class="muted">' + about + '</p></div><button class="btn" id="redo">Change my grades</button></div><p class="note" id="saved" role="status"></p><ol class="ballot done">' + ss.map(function (s) {
+    '<div class="gradehead">' + jacket(e.n, 'small') + '<div><h2>' + esc(e.t) + '</h2><p class="muted">' + about + '</p></div><button class="btn" id="redo">Change my grades</button></div><p class="note" id="saved" role="status"></p><ol class="ballot done">' + ss.map(function (s) {
       var c = crowdPts(s);
       return '<li><div class="what"><b>' + esc(s.t) + '</b><span class="muted">' + esc(s.a) + '</span></div><div class="marks">' + badge('You', mine[s.k], 'you') + badge('Logan', s.g[0]) + badge('Jim', s.g[1]) +
         s.g.slice(2).map(function (g, i) { return badge(guests[i] || 'Guest', g); }).join('') + (c.length ? badge('Listeners (' + c.length + ')', letter(avg(c))) : '') + '</div></li>';
