@@ -38,7 +38,7 @@ function loadFeed() {
       feed[m[1]] = {u: e.trackViewUrl, m: Math.round((e.trackTimeMillis || 0) / 60000),
         d: new Date(e.releaseDate).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/Chicago'})};
     });
-    if (route().page === 'show') side();
+    if (route().page === 'show') side(); else if (route().page === 'home') keep(home);
   });
 }
 function plain(t) { return t.toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]+/g, '').trim(); }
@@ -228,14 +228,17 @@ function songLinks() {
 player.onplay = function () { if ($('#play')) $('#play').textContent = 'Stop'; };
 player.onpause = player.onended = function () { if ($('#play')) $('#play').textContent = 'Play a clip'; };
 function grade(s, g) {
-  mine[s.k] = g; save('mine', mine); save('nick', $('#nick').value.trim());
-  note = API ? 'Saving…' : 'Saved on this device.';
+  save('nick', $('#nick').value.trim()); note = API ? 'Saving…' : 'Saved on this device.';
+  send(s, g, function (ok) { note = ok ? 'Your grade is in.' : 'That didn’t reach the grade book. Tap your grade to try again.'; if (cur === s && $('.mid')) song(); });
   rundown(); song();
+}
+function send(s, g, done) {
+  mine[s.k] = g; save('mine', mine);
   if (!API) return;
   fetch(API, {method: 'POST', body: JSON.stringify({device: device, nick: read('nick', ''), key: s.k, grade: g})}).then(function (r) { return r.json(); }).then(function (r) {
     if (!r.ok) throw 0;
-    crowd = r.listeners; note = 'Your grade is in.';
-  }).catch(function () { note = 'That didn’t reach the grade book. Tap your grade to try again.'; }).then(function () { if (cur === s && $('.mid')) song(); });
+    crowd = r.listeners; done(true);
+  }).catch(function () { done(false); });
 }
 function side() {
   var el = $('.side'), e = epOf(shown), f = feed[shown]; if (!el || !e) return;
@@ -251,13 +254,59 @@ function side() {
   connect(shown);
 }
 
+/* ---- Home ---- */
+var LIVE = 'https://www.iheart.com/live/881fm-the-start-5272/';
+function latest() { return data.episodes.find(function (e) { return songsOf(e.n).length; }); }
+function home() {
+  var e = latest(), ss = songsOf(e.n), f = feed[e.n];
+  var fight = data.songs.filter(function (s) { return s.g[0] && s.g[1]; }).sort(function (a, b) { return Math.abs(P[b.g[0]] - P[b.g[1]]) - Math.abs(P[a.g[0]] - P[a.g[1]]); }).slice(0, 12);
+  fight = fight[Math.floor(Date.now() / 864e5) % fight.length];
+  view.innerHTML = '<div class="page home"><div class="hero"><div><h1>Jim brings the records. Logan grades them. Your turn.</h1><p>The Vinyl Curriculum is a weekly music podcast where every episode is a lesson in a new era, genre or artist. Hear the songs, see the hosts’ grades, and add your own.</p><div class="links"><a class="btn main" href="#/live">Grade the latest episode</a><a class="btn" id="hear"' + out(f ? f.u : 'https://podcasts.apple.com/us/podcast/the-vinyl-curriculum/id1824525754') + '>Listen to it</a></div></div>' +
+    '<a class="wall" href="#/' + e.n + '" aria-label="Open episode ' + e.n + ', ' + esc(e.t) + '">' + ss.slice(0, 9).map(function (s) { return '<span class="art none" data-big="1" data-art="' + s.k + '"></span>'; }).join('') + '</a></div>' +
+    '<div class="trio"><a class="panel" href="#/' + e.n + '"><h2>Latest episode</h2><p class="big">' + esc(e.t) + '</p><p class="muted">Episode ' + e.n + (e.w ? ' with ' + esc(e.w) : '') + ', ' + ss.length + ' songs</p></a>' +
+    '<a class="panel" href="#/live"><h2>Listen live</h2><p class="big">WLRA 88.1 FM</p><p class="muted">Hear the show as it happens and grade along</p></a>' +
+    (fight ? '<a class="panel" href="' + link(fight) + '"><h2>Argument of the day</h2><p class="big">' + esc(fight.t) + '</p><p class="muted">Logan gave it ' + fight.g[0] + '. Jim gave it ' + fight.g[1] + '. Who’s right?</p></a>' : '') + '</div>' +
+    '<h2 class="term">Recent episodes</h2><div class="cards">' + data.episodes.slice(1, 7).map(card).join('') + '</div><p class="links"><a class="btn" href="#/episodes">All ' + data.episodes.length + ' episodes</a><a class="btn" href="#/stats">See the stats</a></p>' +
+    '<footer><p>' + [['Apple Podcasts', 'https://podcasts.apple.com/us/podcast/the-vinyl-curriculum/id1824525754'], ['Spotify', 'https://open.spotify.com/show/0n7vC1gHj9lV7riPteKLLi'], ['YouTube', 'https://www.youtube.com/@VinylCurriculum'], ['Instagram', 'https://www.instagram.com/vinylcurriculum'], ['TikTok', 'https://www.tiktok.com/@vinylcurriculum'], ['Facebook', 'https://www.facebook.com/share/1GLQY2zNQz/']].map(function (l) { return '<a' + out(l[1]) + '>' + l[0] + '</a>'; }).join('') + '<a href="mailto:vinylcurriculum@gmail.com">Email</a></p><p class="muted">The show does not claim ownership of copyrighted music played during the program.</p></footer></div>';
+  document.querySelectorAll('.wall [data-art]').forEach(function (el) { artOn(el, art[el.dataset.art], 1); });
+  wantArt(ss.slice(0, 9));
+}
+function card(e) {
+  var ss = songsOf(e.n), a = avg(pts(ss.map(function (s) { return s.g[0]; })));
+  return '<a class="card" href="#/' + e.n + '"><span class="num">' + e.n + '</span><b>' + esc(e.t) + '</b><span class="muted">' + (e.w ? 'with ' + esc(e.w) + '<br>' : '') + ss.length + ' songs' + (a == null ? '' : ', Logan’s average ' + letter(a)) + '</span></a>';
+}
+
+/* ---- Live: listen and grade along ---- */
+var said = {};
+function live() {
+  var e = latest(), ss = songsOf(e.n), done = ss.filter(function (s) { return mine[s.k]; }).length;
+  view.innerHTML = '<div class="page live"><div class="onair"><div><h1>Listen live and grade along</h1><p class="muted">The show is broadcast on WLRA 88.1 FM, Lewis University’s radio station. Start the stream, then grade each song as it plays.</p></div><a class="btn main"' + out(LIVE) + '>Listen live on iHeartRadio</a></div>' +
+    '<div class="livehead"><div><h2>' + esc(e.t) + '</h2><p class="muted">Episode ' + e.n + (e.w ? ' with ' + esc(e.w) : '') + '. You’ve graded ' + done + ' of ' + ss.length + '.</p></div><div class="nick"><label for="nick">Nickname</label><input type="text" id="nick" maxlength="24" autocomplete="nickname" placeholder="Optional" value="' + esc(read('nick', '')) + '"></div></div>' +
+    '<p class="muted">Logan and Jim’s grades stay hidden until you’ve given yours.</p><ol class="ballot">' + ss.map(function (s) {
+      var m = mine[s.k], c = crowdPts(s);
+      return '<li data-k="' + s.k + '"><span class="art none" data-art="' + s.k + '"></span><div class="what"><b>' + esc(s.t) + '</b><span class="muted">' + esc(s.a) + '</span></div><div class="pickg">' + KEYS.map(function (g) { return '<button data-g="' + g + '" aria-pressed="' + (m === g) + '" aria-label="' + g + ' for ' + esc(s.t) + '">' + g + '</button>'; }).join('') + '</div>' +
+        '<p class="reveal" role="status">' + (m ? 'Logan <b>' + (s.g[0] || '–') + '</b> Jim <b>' + (s.g[1] || '–') + '</b>' + s.g.slice(2).map(function (g, i) { return ' ' + esc((e.w || 'Guest').split(/ and /)[i] || 'Guest') + ' <b>' + g + '</b>'; }).join('') + (c.length ? ' Listeners <b>' + letter(avg(c)) + '</b> (' + c.length + ')' : '') + (said[s.k] ? ' <span class="muted">' + said[s.k] + '</span>' : '') : '') + '</p></li>';
+    }).join('') + '</ol></div>';
+  document.querySelectorAll('.ballot [data-art]').forEach(function (el) { artOn(el, art[el.dataset.art]); });
+  $('#nick').onchange = function () { save('nick', this.value.trim()); };
+  $('.ballot').onclick = function (ev) {
+    var b = ev.target.closest('button'); if (!b) return;
+    var k = b.closest('li').dataset.k, g = b.dataset.g, s = ss.find(function (x) { return x.k === k; });
+    save('nick', $('#nick').value.trim()); said[k] = API ? 'Saving…' : 'Saved on this device.';
+    send(s, g, function (ok) { said[k] = ok ? '' : 'Not saved. Tap your grade again.'; if (route().page === 'live') keep(live); });
+    keep(live); var f = $('li[data-k="' + k + '"] [data-g="' + g + '"]'); if (f) f.focus({preventScroll: true});
+  };
+  wantArt(ss);
+}
+function keep(draw) { var y = view.scrollTop, w = window.scrollY; draw(); view.scrollTop = y; window.scrollTo(0, w); }
+setInterval(function () { if (API && !document.hidden && route().page === 'live') pull(); }, 20000);
+
 /* ---- Episodes ---- */
 function episodes() {
   var h = '<div class="page"><h1>Episodes</h1>', t = null;
   data.episodes.forEach(function (e) {
     if (e.s !== t) { h += (t === null ? '' : '</div>') + '<h2 class="term">' + esc(e.s || 'More') + '</h2><div class="cards">'; t = e.s; }
-    var n = songsOf(e.n).length, a = avg(pts(songsOf(e.n).map(function (s) { return s.g[0]; })));
-    h += '<a class="card" href="#/' + e.n + '"><span class="num">' + e.n + '</span><b>' + esc(e.t) + '</b><span class="muted">' + (e.w ? 'with ' + esc(e.w) + '<br>' : '') + n + ' songs' + (a == null ? '' : ', Logan’s average ' + letter(a)) + '</span></a>';
+    h += card(e);
   });
   view.innerHTML = h + '</div></div>';
 }
@@ -308,22 +357,23 @@ function stats() {
     '<div class="panel"><h2>Top of the class</h2><p class="muted">Highest average, with at least three grades</p>' + rows(best, function (s) { return letter(avg(pts(s.g).concat(crowdPts(s)))); }) + '</div>' +
     '<div class="panel"><h2>Biggest arguments</h2><p class="muted">Where Logan and Jim are furthest apart</p>' + rows(split, function (s) { return 'L ' + s.g[0] + ' &nbsp;J ' + s.g[1]; }) + '</div>' +
     '<div class="panel wide"><h2>Guests</h2><p class="muted">Who sat in, and how they graded their episode’s songs</p><ul class="list two">' + guests.map(function (x) { return '<li><a href="#/' + x.e.n + '"><span>' + esc(x.n) + '<small>Ep ' + x.e.n + ': ' + esc(x.e.t) + '</small></span><span class="g">' + (x.a == null ? '' : letter(x.a)) + '</span></a></li>'; }).join('') + '</ul></div>' +
-    '<div class="panel"><h2>Your report card</h2>' + (my.length ? '<p class="muted">' + my.length + (my.length === 1 ? ' song' : ' songs') + ' graded, average ' + letter(avg(pts(my.map(function (s) { return mine[s.k]; })))) + '. ' + match + '</p>' + rows(my.slice(-5).reverse(), function (s) { return mine[s.k]; }) : '<p class="muted">Grade a few songs and see whose taste you share.</p><div class="links"><a class="btn main" href="#/">Start grading</a></div>') + '</div>' +
+    '<div class="panel"><h2>Your report card</h2>' + (my.length ? '<p class="muted">' + my.length + (my.length === 1 ? ' song' : ' songs') + ' graded, average ' + letter(avg(pts(my.map(function (s) { return mine[s.k]; })))) + '. ' + match + '</p>' + rows(my.slice(-5).reverse(), function (s) { return mine[s.k]; }) : '<p class="muted">Grade a few songs and see whose taste you share.</p><div class="links"><a class="btn main" href="#/live">Start grading</a></div>') + '</div>' +
     '<div class="panel"><h2>Most active listeners</h2>' + (crowd.top.length ? '<ul class="list">' + crowd.top.map(function (p) { return '<li><div><span>' + esc(p.n) + '<small>' + p.c + (p.c === 1 ? ' song' : ' songs') + ' graded</small></span><span class="g">' + letter(p.g) + '</span></div></li>'; }).join('') + '</ul>' : '<p class="muted">Nobody yet. Add a nickname when you grade a song to show up here.</p>') + '</div></div></div>';
 }
 
 /* ---- Routing ---- */
 function route() {
   var h = location.hash.replace(/^#\/?/, '').split('/');
-  return /^(episodes|songs|stats)$/.test(h[0]) ? {page: h[0]} : {page: 'show', n: +h[0] || 0, k: h[1]};
+  return /^(live|episodes|songs|stats|chess)$/.test(h[0]) ? {page: h[0]} : +h[0] ? {page: 'show', n: +h[0], k: h[1]} : {page: 'home'};
 }
-function go(keep) {
-  var r = route(); if (!data.songs.length) return;
-  document.querySelectorAll('nav a').forEach(function (a) { if (a.dataset.tab === r.page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+function go(stay) {
+  var r = route(), tab = r.page === 'show' ? 'episodes' : r.page; if (!data.songs.length) return;
+  document.querySelectorAll('nav a').forEach(function (a) { if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   tip.hidden = true;
-  if (r.page !== 'show') { player.pause(); cur = null; }
-  if (r.page === 'show') show(r.n, r.k); else ({episodes: episodes, songs: songsPage, stats: stats})[r.page]();
-  if (keep !== true) { window.scrollTo(0, 0); view.scrollTop = 0; }
+  if (r.page !== 'show') { player.pause(); cur = null; shown = 0; }
+  var draw = r.page === 'show' ? function () { show(r.n, r.k); } : {home: home, live: live, episodes: episodes, songs: songsPage, stats: stats, chess: chessPage}[r.page];
+  if (stay === true) { if (r.page !== 'chess') keep(draw); return; }
+  draw(); window.scrollTo(0, 0); view.scrollTop = 0;
 }
 window.addEventListener('hashchange', go);
 
@@ -355,5 +405,6 @@ function use(d, l) {
 fetch('data.json').then(function (r) { return r.json(); }).then(function (d) { if (!data.songs.length) use(d); }).catch(function () {
   if (!API) view.innerHTML = '<p class="wait">The songs didn’t load. Refresh the page to try again.</p>';
 });
-if (API) fetch(API).then(function (r) { return r.json(); }).then(function (r) { use(r.data, r.listeners); }).catch(function () {});
+function pull() { fetch(API).then(function (r) { return r.json(); }).then(function (r) { use(r.data, r.listeners); }).catch(function () {}); }
+if (API) pull();
 loadFeed();

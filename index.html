@@ -12,22 +12,25 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;600&display=swap">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <header class="bar">
-  <a class="logo" href="#/" aria-label="The Vinyl Curriculum, latest episode"><img src="logo.png" alt="Vinyl Curriculum Podcast" data-backup="https://vinylcurriculum.carrd.co/assets/images/image04.png"></a>
+  <a class="logo" href="#/" aria-label="The Vinyl Curriculum, home"><img src="logo.png" alt="Vinyl Curriculum Podcast" data-backup="https://vinylcurriculum.carrd.co/assets/images/image04.png"></a>
   <nav aria-label="Main">
-    <a href="#/" data-tab="show">Show</a>
+    <a href="#/" data-tab="home">Home</a>
+    <a href="#/live" data-tab="live">Live</a>
     <a href="#/episodes" data-tab="episodes">Episodes</a>
     <a href="#/songs" data-tab="songs">Grade book</a>
     <a href="#/stats" data-tab="stats">Stats</a>
+    <a href="#/chess" data-tab="chess">Chess</a>
   </nav>
   <div class="clock" id="clock" aria-hidden="true"></div>
 </header>
 <main id="view"><p class="wait">Dropping the needle…</p></main>
 <div class="tip" id="tip" hidden></div>
 <audio id="player"></audio>
-<script src="script.js?v=5"></script>
+<script src="chess.js?v=6"></script>
+<script src="script.js?v=6"></script>
 </body>
 </html>

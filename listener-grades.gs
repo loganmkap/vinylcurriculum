@@ -91,7 +91,7 @@ function loadData_(fresh) {
       'https://docs.google.com/document/d/' + NOTES + '/export?format=html']);
     var d = buildData(got[0].getContentText('UTF-8'), got[1].getContentText('UTF-8'), got[2].getContentText('UTF-8'));
     if (d.songs.length < 100) throw new Error('track list looks empty');
-    cache.put('data', JSON.stringify(d), 900);
+    cache.put('data', JSON.stringify(d), 120);
     return d;
   } catch (err) {
     if (fresh) throw err;
