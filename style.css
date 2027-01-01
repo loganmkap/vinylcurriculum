@@ -72,3 +72,6 @@ footer .wrap{display:flex;justify-content:space-between;gap:12px 32px;flex-wrap:
  .sleeve{margin-bottom:40px}
 }
 @media(prefers-reduced-motion:reduce){.disc{animation:none}html{scroll-behavior:auto}}
+/* logo.png has wide blank margins */
+.cover{overflow:hidden}
+.cover img{transform:scale(1.5)}
