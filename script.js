@@ -404,6 +404,16 @@ document.addEventListener('mousemove', tipOn); document.addEventListener('focusi
   img.addEventListener('error', fail); if (img.complete && !img.naturalWidth) fail();
   function tick() { $('#clock').textContent = new Date().toLocaleTimeString('en-US', {hourCycle: 'h23'}); }
   tick(); setInterval(tick, 1000);
+  var mode = $('#mode'), root = document.documentElement;
+  function paint(light) {
+    if (light) root.dataset.theme = 'light'; else delete root.dataset.theme;
+    mode.setAttribute('aria-checked', light);
+    $('meta[name=theme-color]').content = light ? '#FFFFFF' : '#141416';
+  }
+  paint(root.dataset.theme === 'light');
+  mode.onclick = function () { var light = root.dataset.theme !== 'light'; save('theme', light ? 'light' : 'dark'); paint(light); };
+  // Keep other open tabs in step.
+  addEventListener('storage', function (ev) { if (ev.key === 'vc:theme') paint(read('theme', 'dark') === 'light'); });
 })();
 
 function use(d, l) {
