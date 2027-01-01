@@ -197,7 +197,7 @@ function stats() {
   data.episodes.forEach(function (e) {
     if (!e.w) return;
     var names = e.w.split(/ and /);
-    names.forEach(function (n, i) { guests.push({n: n, e: e, a: avg(pts(songsOf(e.n).map(function (s) { return s.g[2 + i]; })))}); });
+    names.forEach(function (n, i) { var a = avg(pts(songsOf(e.n).map(function (s) { return s.g[2 + i]; }))); guests.push({n: n, e: e, a: a == null && e.g[2] ? P[e.g[2]] : a}); });
   });
   view.innerHTML = '<div class="page"><h1>Stats</h1><div class="tiles">' + tile(S.length, 'songs played') + tile(data.episodes.length, 'episodes') + tile(letter(avg(L)), 'Logan’s average') + tile(letter(avg(J)), 'Jim’s average') + tile(C.length, 'listener grades') + '</div><div class="grid2">' +
     '<div class="panel wide"><h2>Who’s the tougher grader?</h2><p class="muted">Share of each person’s grades, by letter</p><div class="legend">' + who.map(function (w, i) { return '<span><i style="background:var(--c' + i + ')"></i>' + w[0] + '</span>'; }).join('') + '</div><div class="cols">' +

@@ -2,6 +2,7 @@
 --c0:#C98500;--c1:#4080D0;--c2:#28A060;
 --sans:"Bricolage Grotesque",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace}
 *{box-sizing:border-box}
+html{color-scheme:dark;scrollbar-color:#44444a transparent}
 html,body{height:100%}
 body{margin:0;background:var(--base);color:var(--text);font:400 16px/1.5 var(--sans);display:flex;flex-direction:column}
 a{color:inherit}
@@ -14,8 +15,8 @@ h1,h2{line-height:1.1;letter-spacing:-.02em;text-wrap:balance}
 .mono{font-family:var(--mono)}
 .wait{padding:60px 24px;color:var(--muted)}
 .bar{display:flex;align-items:center;gap:28px;padding:10px 20px;background:var(--surface);border-bottom:1px solid var(--line);flex:none}
-.logo{display:block;background:var(--cream);border-radius:6px;width:132px;height:50px;overflow:hidden;display:grid;place-items:center;color:#7E360B;font-weight:800;line-height:1;text-align:center;text-decoration:none}
-.logo img{width:270px;max-width:none}
+.logo{position:relative;background:var(--cream);border-radius:6px;width:132px;height:50px;overflow:hidden;display:grid;place-items:center;color:#7E360B;font-weight:800;line-height:1;text-align:center;text-decoration:none}
+.logo img{position:absolute;left:50%;top:50%;width:270px;max-width:none;transform:translate(-50%,-50%)}
 nav{display:flex;gap:4px}
 nav a{padding:8px 14px;border-radius:6px;text-decoration:none;color:var(--muted);font-weight:600}
 nav a:hover{color:var(--text)}
@@ -64,8 +65,8 @@ select,input[type=text],input[type=search]{width:100%;background:var(--raised);b
 .note{font-size:14px;color:var(--muted);margin-top:10px;min-height:21px}
 .side h2{font-size:22px;font-weight:800;margin-bottom:6px}
 .side h3{font-size:16px;font-weight:700;margin:26px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--line)}
-.side dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:14px 0 0}
-.side dt{color:var(--muted)}.side dd{margin:0;text-align:right}
+.side dl{display:grid;grid-template-columns:1fr auto;gap:6px 16px;margin:14px 0 0}
+.side dt{color:var(--muted)}.side dd{margin:0;text-align:right;white-space:nowrap}
 .side ul,.list{list-style:none;margin:0;padding:0}
 .side li a{display:flex;justify-content:space-between;gap:12px;padding:6px 0;text-decoration:none}
 .side li a:hover{color:var(--amber)}
