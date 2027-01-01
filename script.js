@@ -335,12 +335,14 @@ function taste(ss) {
 }
 function results(e, ss, about) {
   var t = taste(ss), d = t.logan - t.jim, who = !t.n ? '' : Math.abs(d) < 0.005 ? 'both' : d < 0 ? 'logan' : 'jim';
-  var guests = (e.w || 'Guest').split(/ and /);
+  var guests = (e.w || 'Guest').split(/ and /), places = 1;
+  // Close results get more decimal places, so the two averages never look the same.
+  if (who && who !== 'both') while (places < 3 && t.logan.toFixed(places) === t.jim.toFixed(places)) places++;
   function pic(h) { return '<img class="face" src="' + h + '.jpg" alt="" width="240" height="240">'; }
   function times(n) { return n === 1 ? '1 song' : n + ' songs'; }
   view.innerHTML = '<div class="page"><section class="verdict">' + (who === 'both' ? pic('logan') + pic('jim') : who ? pic(who) : '') + '<div><h1 id="verdict" tabindex="-1">' +
     (!who ? 'Your grades are in' : who === 'both' ? 'You’re right between Logan and Jim' : 'Your taste is closer to ' + (who === 'logan' ? 'Logan' : 'Jim') + '’s') + '</h1><p class="muted">' +
-    (who ? 'You gave the same grade as Logan on ' + times(t.same[0]) + ' and as Jim on ' + times(t.same[1]) + '. On average you were ' + t.logan.toFixed(1) + ' grade points from Logan and ' + t.jim.toFixed(1) + ' from Jim.' : 'Logan and Jim’s grades for these songs aren’t posted yet.') + '</p></div></section>' +
+    (who ? 'You gave the same grade as Logan on ' + times(t.same[0]) + ' and as Jim on ' + times(t.same[1]) + '. On average you were ' + t.logan.toFixed(places) + ' grade points from Logan and ' + t.jim.toFixed(places) + ' from Jim.' : 'Logan and Jim’s grades for these songs aren’t posted yet.') + '</p></div></section>' +
     '<div class="gradehead"><div><h2>' + esc(e.t) + '</h2><p class="muted">' + about + '</p></div><button class="btn" id="redo">Change my grades</button></div><p class="note" id="saved" role="status"></p><ol class="ballot done">' + ss.map(function (s) {
       var c = crowdPts(s);
       return '<li><div class="what"><b>' + esc(s.t) + '</b><span class="muted">' + esc(s.a) + '</span></div><div class="marks">' + badge('You', mine[s.k], 'you') + badge('Logan', s.g[0]) + badge('Jim', s.g[1]) +
