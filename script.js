@@ -69,6 +69,107 @@ function artOn(el, a, big) {
   if (a && a.i) { el.style.backgroundImage = 'url("' + a.i.replace('100x100', big ? '600x600' : '100x100') + '")'; el.classList.remove('none'); }
 }
 
+/* ---- Song info, charts and connections, from Wikipedia ---- */
+var wiki = read('wiki', {}), links = read('links', {});
+var MUSIC = /\b(singer|musician|band|album|song|rapper|songwriter|recording|group|vocalist|duo|discography|composer|musical)\b/i;
+var MONTH = '(January|February|March|April|May|June|July|August|September|October|November|December)';
+function lead(a) { return a.replace(/\(.*?\)/g, '').split(/,|\bfeat\.?|\bw\//i)[0].trim(); }
+function bare(t) { return t.replace(/\(.*?\)| - .*$/g, '').trim() || t; }
+function wikiSearch(q, more) {
+  return fetch('https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&generator=search&gsrnamespace=0&gsrlimit=8&prop=extracts' + (more || '') +
+    '&exintro=1&explaintext=1&exlimit=max&gsrsearch=' + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (d) {
+      return ((d.query && d.query.pages) || []).sort(function (a, b) { return a.index - b.index; }).filter(function (p) { return p.extract && !/disambiguation/i.test(p.title); });
+    });
+}
+function sentences(t) {
+  return t.replace(/\s+/g, ' ').replace(/\b(Vol|No|Mr|Mrs|Dr|Jr|Sr|St|feat|ft|vs|[A-Z])\. /g, '$1.\u00a0').split(/(?<=[.!?]["”]?) (?=[A-Z"“])/)
+    .map(function (x) { return x.replace(/\u00a0/g, ' ').trim(); }).filter(function (x) { return x.split(' ').length > 4 && x.length < 420; });
+}
+function findSong(s) {
+  var title = plain(bare(s.t)), who = lead(s.a), words = plain(who).split(' ').filter(function (w) { return w.length > 3; });
+  return wikiSearch(bare(s.t) + ' ' + who + ' song').then(function (ps) {
+    return ps.find(function (p) {
+      var x = plain(p.extract);
+      return plain(bare(p.title)) === title && MUSIC.test(p.extract) && (!words.length || words.some(function (w) { return x.indexOf(w) > -1; }));
+    });
+  });
+}
+function findArtist(a) {
+  var name = lead(a), key = plain(name).replace(/^the /, '');
+  return wikiSearch(name + ' musician band', '|categories&cllimit=max').then(function (ps) {
+    var fit = ps.filter(function (p) { return MUSIC.test(p.extract.slice(0, 500)) && plain(bare(p.title)).replace(/^the /, '') === key; });
+    return fit[0];
+  });
+}
+var NUM = {one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10};
+function digest(song, artist) {
+  var o = {c: [], f: []}, st = song ? sentences(song.extract) : [], at = artist ? sentences(artist.extract) : [];
+  function pick(list, rx) { return list.find(function (x) { return rx.test(x); }); }
+  if (song) {
+    var y = /\b(19[2-9]\d|20[0-2]\d)\b/.exec(song.extract);
+    if (y) o.c.push(['From ' + y[1], 'y']);
+    var ch = pick(st, /\b(charts?|charted|Billboard|peaked|peaking|Hot 100|number[- ]one|top (ten|40|10)|platinum)\b/i);
+    if (ch) {
+      var m = /(?:\bnumber|\bno\.|#)[ -]?(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten)\b/i.exec(ch);
+      o.c.push([m ? 'Charted at #' + (NUM[m[1].toLowerCase()] || m[1]) : /platinum/i.test(ch) ? 'Platinum' : /top (ten|10)/i.test(ch) ? 'Top 10' : /top 40/i.test(ch) ? 'Top 40' : 'Charted', 'h']);
+    }
+    var aw = pick(st, /\b(Grammy|Hall of Fame|Academy Award|Brit Award|MTV Video Music Award)/);
+    if (aw) o.c.push([(/Hall of Fame/.test(aw) ? 'Hall of Fame' : /Grammy/.test(aw) ? 'Grammy' : 'Award') + (/nominat/i.test(aw) && !/\bwon\b|winning/i.test(aw) ? ' nominee' : ''), 'w']);
+    var extra = pick(st.slice(1), /\b(inspired|originally|recorded|written|produced|influence)\b/i);
+    [['The song', st[0]], ['On the charts', ch], ['Awards', aw], ['Behind it', extra]].forEach(function (r) {
+      if (r[1] && !o.f.some(function (x) { return x[1] === r[1]; })) o.f.push(r);
+    });
+    o.u = song.title;
+  }
+  if (at[0]) { o.f.push(['The artist', at[0]]); o.v = artist.title; }
+  return o;
+}
+function wikiUrl(t) { return 'https://en.wikipedia.org/wiki/' + encodeURIComponent(t.replace(/ /g, '_')); }
+function info(s) {
+  var el = $('#info'); if (!el || cur !== s) return;
+  var o = wiki[s.k];
+  if (!o) {
+    el.innerHTML = '<h2>Charts and song info</h2><p class="muted">Looking it up…</p>';
+    Promise.all([findSong(s), findArtist(s.a)]).then(function (r) { wiki[s.k] = digest(r[0], r[1]); save('wiki', wiki); info(s); }).catch(function () { if (cur === s && $('#info')) $('#info').innerHTML = '<h2>Charts and song info</h2><p class="muted">Wikipedia didn’t answer. Open the song again to retry.</p>'; });
+    return;
+  }
+  el.innerHTML = '<h2>Charts and song info</h2>' + (o.c.length ? '<div class="chips">' + o.c.map(function (c) { return '<span class="chip ' + c[1] + '">' + esc(c[0]) + '</span>'; }).join('') + '</div>' : '') +
+    (o.f.length ? '<dl class="facts">' + o.f.map(function (f) { return '<dt>' + f[0] + '</dt><dd>' + esc(f[1]) + '</dd>'; }).join('') + '</dl><p class="note">From Wikipedia: ' + [o.u, o.v].filter(Boolean).map(function (t) { return '<a' + out(wikiUrl(t)) + '>' + esc(t) + '</a>'; }).join(', ') + '</p>' : '<p class="muted">Nothing on Wikipedia for this one.</p>');
+}
+// What an episode's artists have in common: birthdays, years, awards and schools.
+function connect(n) {
+  if (links[n]) { drawLinks(n); return; }
+  var names = [], facts = [];
+  songsOf(n).forEach(function (s) { var a = lead(s.a); if (a && names.indexOf(a) < 0) names.push(a); });
+  names = names.slice(0, 8);
+  if (names.length < 2) return;
+  names.reduce(function (p, a) {
+    return p.then(function () { if (shown !== n) throw 0; return findArtist(a); }).then(function (x) {
+      if (!x || facts.some(function (f) { return f.p === x.title; })) return;
+      var b = new RegExp('born[^()]{0,40}?' + MONTH + ' (\\d{1,2}), (\\d{4})').exec(x.extract), y = /(?:formed|founded)[^.]{0,60}? in (?:\w+ )?(\d{4})/.exec(x.extract);
+      facts.push({a: a, p: x.title, d: b && b[1] + ' ' + b[2], y: b ? b[3] : y && y[1], c: (x.categories || []).map(function (c) { return c.title.replace('Category:', ''); })});
+    });
+  }, Promise.resolve()).then(function () {
+    var o = [];
+    function group(key, say) {
+      var g = {};
+      facts.forEach(function (f) { [].concat(key(f) || []).forEach(function (k) { (g[k] = g[k] || []).push(f); }); });
+      Object.keys(g).filter(function (k) { return g[k].length > 1; }).sort(function (a, b) { return g[b].length - g[a].length; }).slice(0, 2).forEach(function (k) {
+        var w = g[k].map(function (f) { return f.a; }), last = w.pop();
+        o.push([say(k), w.join(', ') + ' and ' + last]);
+      });
+    }
+    group(function (f) { return f.d; }, function (k) { return 'Share a birthday, ' + k; });
+    group(function (f) { return f.y; }, function (k) { return 'Born or formed in ' + k; });
+    group(function (f) { return f.c.filter(function (c) { return /Grammy|Brit Award|Hall of Fame|Mercury Prize|MTV|University|College|School|Conservat|Supergroup/.test(c) && !/Articles|Wikipedia|short desc/i.test(c); }); }, function (k) { return k; });
+    links[n] = o; save('links', links); drawLinks(n);
+  }).catch(function () {});
+}
+function drawLinks(n) {
+  var el = $('#links'); if (!el || shown !== n || !links[n].length) return;
+  el.innerHTML = '<h3>Connections</h3><ul class="conn">' + links[n].map(function (x) { return '<li><b>' + esc(x[0]) + '</b><span class="muted">' + esc(x[1]) + '</span></li>'; }).join('') + '</ul>';
+}
+
 /* ---- Show dashboard ---- */
 var cur = null, list = [], shown = 0;
 function show(n, key) {
@@ -109,8 +210,8 @@ function song() {
     badge(c.length ? 'Listeners (' + c.length + ')' : 'Listeners', c.length ? letter(avg(c)) : '') + badge('You', mine[s.k], 'you') +
     '</div><div class="panel"><h2>What’s your grade?</h2><div class="keys">' +
     KEYS.map(function (g) { return '<button data-g="' + g + '" aria-pressed="' + (mine[s.k] === g) + '">' + g + '</button>'; }).join('') +
-    '</div><div class="nick"><label for="nick">Nickname</label><input type="text" id="nick" maxlength="24" autocomplete="nickname" placeholder="Optional" value="' + esc(read('nick', '')) + '"></div><p class="note" role="status">' + esc(note) + '</p></div>';
-  artOn($('.now .art'), art[s.k], 1); songLinks(); note = '';
+    '</div><div class="nick"><label for="nick">Nickname</label><input type="text" id="nick" maxlength="24" autocomplete="nickname" placeholder="Optional" value="' + esc(read('nick', '')) + '"></div><p class="note" role="status">' + esc(note) + '</p></div><div class="panel" id="info"></div>';
+  artOn($('.now .art'), art[s.k], 1); songLinks(); info(s); note = '';
   $('#nick').onchange = function () { save('nick', this.value.trim()); };
   $('.keys').onclick = function (ev) { var b = ev.target.closest('button'); if (b) grade(s, b.dataset.g); };
 }
@@ -146,7 +247,8 @@ function side() {
     fin('Logan’s grade for the songs', g[0]) + fin('Jim’s grade for Logan', g[1]) + fin('Guest’s grade for the songs', g[2]) + '</dl>' +
     '<h3>Hear the episode</h3><ul>' + row(f && f.u, 'Apple Podcasts') + row('https://open.spotify.com/show/0n7vC1gHj9lV7riPteKLLi', 'Spotify') + row('https://www.youtube.com/@VinylCurriculum/search?query=' + encodeURIComponent(e.t), 'YouTube') + row('https://www.iheart.com/podcast/1333-the-vinyl-curriculum-284309048/', 'iHeartRadio') + row('https://music.amazon.com/podcasts/c1616092-0c70-4970-9ab7-5b198cf71f96/the-vinyl-curriculum', 'Amazon Music') + '</ul>' +
     (e.l.sp || e.l.am || e.l.yt ? '<h3>Hear the full songs</h3><ul>' + row(e.l.sp, 'Spotify playlist') + row(e.l.am, 'Apple Music playlist') + row(e.l.yt, 'YouTube playlist') + '</ul>' : '') +
-    '<h3>About the show</h3><p class="muted">Jim plays songs, mostly from before Logan was born. Logan hears them with fresh ears and grades every one.</p><div class="links"><a class="btn"' + out('https://www.instagram.com/vinylcurriculum') + '>Instagram</a><a class="btn"' + out('https://www.tiktok.com/@vinylcurriculum') + '>TikTok</a><a class="btn"' + out('https://www.facebook.com/share/1GLQY2zNQz/') + '>Facebook</a><a class="btn" href="mailto:vinylcurriculum@gmail.com">Email</a></div>';
+    '<div id="links"></div><h3>About the show</h3><p class="muted">Jim plays songs, mostly from before Logan was born. Logan hears them with fresh ears and grades every one.</p><div class="links"><a class="btn"' + out('https://www.instagram.com/vinylcurriculum') + '>Instagram</a><a class="btn"' + out('https://www.tiktok.com/@vinylcurriculum') + '>TikTok</a><a class="btn"' + out('https://www.facebook.com/share/1GLQY2zNQz/') + '>Facebook</a><a class="btn" href="mailto:vinylcurriculum@gmail.com">Email</a></div>';
+  connect(shown);
 }
 
 /* ---- Episodes ---- */

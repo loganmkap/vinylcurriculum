@@ -73,6 +73,14 @@ select,input[type=text],input[type=search]{width:100%;background:var(--raised);b
 .foot{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--surface);border-top:1px solid var(--line);padding:10px 20px}
 .foot p{color:var(--muted);text-align:center;font-size:14px}
 .btn:disabled{opacity:.35;cursor:default;border-color:var(--line)}
+.panel+.panel{margin-top:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{border:1px solid;border-radius:5px;padding:4px 11px;font-weight:600;font-size:15px}
+.chip.y{border-color:#e8a02059;background:#e8a0201a}.chip.h{border-color:#28a06080;background:#28a0602b}.chip.w{border-color:#4080d080;background:#4080d02b}
+.facts{display:grid;grid-template-columns:110px 1fr;gap:10px 18px;margin:16px 0 0;max-width:80ch}
+.facts dt{color:var(--amber);font-weight:600}.facts dd{margin:0}
+.conn li{padding:7px 0}.conn b,.conn span{display:block;line-height:1.35}
+.conn b{font-weight:600}
 /* pages */
 .page{max-width:1160px;margin:0 auto;padding:32px 24px 64px}
 .page>h1{font-size:40px;font-weight:800}
@@ -123,6 +131,6 @@ tr:last-child td{border-bottom:0}
  .dash{display:flex;flex-direction:column}.mid{order:-1}.run{border:0}.pick{position:static}
  .now{grid-template-columns:104px 1fr;gap:16px;align-items:center}.now .by{font-size:17px}
  .badge{min-width:72px;padding:8px 10px}.badge b{font-size:24px}
- .keys{grid-template-columns:repeat(5,1fr)}.grid2{grid-template-columns:1fr}.list.two{columns:1}.tiles{grid-template-columns:1fr 1fr}
+ .keys{grid-template-columns:repeat(5,1fr)}.facts{grid-template-columns:1fr;gap:2px}.facts dd{margin-bottom:10px}.grid2{grid-template-columns:1fr}.list.two{columns:1}.tiles{grid-template-columns:1fr 1fr}
  .cols{gap:8px}.axis{gap:8px}.foot p{display:none}.page{padding:24px 14px 48px}.page>h1{font-size:32px}
 }
