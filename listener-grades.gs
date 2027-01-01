@@ -31,7 +31,7 @@ function doPost(e) {
     var cache = CacheService.getScriptCache(), n = Number(cache.get('r' + device) || 0);
     if (n > 60) return json_({ error: 'slow down' });
     cache.put('r' + device, String(n + 1), 60);
-    var nick = String(b.nick || '').replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, 24);
+    var nick = String(b.nick || '').replace(/[<>\u0000-\u001f]/g, '').replace(/^[\s=+@'-]+/, '').trim().slice(0, 24); // never a spreadsheet formula
     var lock = LockService.getScriptLock();
     lock.waitLock(15000);
     try {
