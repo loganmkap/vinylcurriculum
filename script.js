@@ -70,7 +70,7 @@ function artOn(el, a, big) {
 }
 
 /* ---- Song info, charts and connections, from Wikipedia ---- */
-var wiki = read('wiki', {}), links = read('links', {});
+var wiki = read('wiki2', {}), links = read('links', {});
 var MUSIC = /\b(singer|musician|band|album|song|rapper|songwriter|recording|group|vocalist|duo|discography|composer|musical)\b/i;
 var MONTH = '(January|February|March|April|May|June|July|August|September|October|November|December)';
 function lead(a) { return a.replace(/\(.*?\)/g, '').split(/,|\bfeat\.?|\bw\//i)[0].trim(); }
@@ -90,7 +90,7 @@ function findSong(s) {
   return wikiSearch(bare(s.t) + ' ' + who + ' song').then(function (ps) {
     return ps.find(function (p) {
       var x = plain(p.extract);
-      return plain(bare(p.title)) === title && MUSIC.test(p.extract) && (!words.length || words.some(function (w) { return x.indexOf(w) > -1; }));
+      return plain(bare(p.title)) === title && MUSIC.test(p.extract) && words.filter(function (w) { return x.indexOf(w) > -1; }).length >= Math.min(2, words.length);
     });
   });
 }
@@ -130,7 +130,7 @@ function info(s) {
   var o = wiki[s.k];
   if (!o) {
     el.innerHTML = '<h2>Charts and song info</h2><p class="muted">Looking it up…</p>';
-    Promise.all([findSong(s), findArtist(s.a)]).then(function (r) { wiki[s.k] = digest(r[0], r[1]); save('wiki', wiki); info(s); }).catch(function () { if (cur === s && $('#info')) $('#info').innerHTML = '<h2>Charts and song info</h2><p class="muted">Wikipedia didn’t answer. Open the song again to retry.</p>'; });
+    Promise.all([findSong(s), findArtist(s.a)]).then(function (r) { wiki[s.k] = digest(r[0], r[1]); save('wiki2', wiki); info(s); }).catch(function () { if (cur === s && $('#info')) $('#info').innerHTML = '<h2>Charts and song info</h2><p class="muted">Wikipedia didn’t answer. Open the song again to retry.</p>'; });
     return;
   }
   el.innerHTML = '<h2>Charts and song info</h2>' + (o.c.length ? '<div class="chips">' + o.c.map(function (c) { return '<span class="chip ' + c[1] + '">' + esc(c[0]) + '</span>'; }).join('') + '</div>' : '') +
