@@ -10,7 +10,7 @@ function $(s, r) { return (r || document).querySelector(s); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
 function read(k, d) { try { return JSON.parse(localStorage.getItem('vc:' + k)) || d; } catch (e) { return d; } }
 function save(k, v) { try { localStorage.setItem('vc:' + k, JSON.stringify(v)); } catch (e) {} }
-var mine = read('mine', {}), art = read('art', {}), device = read('device', '');
+var mine = read('mine', {}), art = read('art2', {}), cover = read('cover', ''), device = read('device', '');
 if (!device) { device = Array.from(crypto.getRandomValues(new Uint8Array(12)), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); save('device', device); }
 
 function avg(a) { return a.length ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : null; }
@@ -22,7 +22,14 @@ function crowdPts(s) { var c = crowd.songs[s.k] || {}, o = []; KEYS.forEach(func
 function link(s) { return '#/' + s.e + '/' + s.k; }
 function out(u) { return ' href="' + esc(u) + '" target="_blank" rel="noopener"'; }
 
-/* ---- Apple lookups: episode links, album art, previews ---- */
+/* ---- Apple lookups: episode links, album art, previews ----
+   Apple's terms (performance-partners.apple.com/search-api): album art and clips only appear beside an Apple badge that links
+   to the music, clips are streamed and credited to iTunes, and lookups stay under about 20 a minute. So art is only shown,
+   and only looked up, for the song that's open. */
+var BADGE = 'https://toolbox.marketingtools.apple.com/api/v2/badges/listen-on-apple-music/badge/en-us';
+// How long to wait before asking Apple again, in ms. At most 15 lookups in any minute.
+function hold() { var t = read('asked', []).filter(function (x) { return x > Date.now() - 60000; }); return t.length < 15 ? 0 : t[t.length - 15] + 60000 - Date.now(); }
+function asked() { save('asked', read('asked', []).concat(Date.now()).slice(-15)); }
 var jid = 0;
 function jsonp(url, done) {
   var name = 'vcj' + (++jid), s = document.createElement('script'), t = setTimeout(function () { end(null); }, 9000);
@@ -31,8 +38,12 @@ function jsonp(url, done) {
   s.src = url + '&callback=' + name; document.body.appendChild(s);
 }
 function loadFeed() {
+  if (hold()) { setTimeout(loadFeed, hold()); return; }
+  asked();
   jsonp('https://itunes.apple.com/lookup?id=1824525754&entity=podcastEpisode&limit=200', function (d) {
     ((d && d.results) || []).forEach(function (e) {
+      // The show's own artwork.
+      if (e.kind === 'podcast' && /^https:/.test(e.artworkUrl600 || '')) { cover = e.artworkUrl600; save('cover', cover); }
       var m = /^Ep\.?\s*0*(\d+)/i.exec(e.trackName || '');
       if (!m || feed[m[1]] || !/^https:\/\/podcasts\.apple\.com\//.test(e.trackViewUrl || '')) return;
       feed[m[1]] = {u: e.trackViewUrl, m: Math.round((e.trackTimeMillis || 0) / 60000),
@@ -42,12 +53,15 @@ function loadFeed() {
   });
 }
 function plain(t) { return t.toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]+/g, '').trim(); }
-var queue = [], busy = false;
-function wantArt(list) { queue = list.filter(function (s) { return !(s.k in art); }); pump(); }
+var next = null, busy = false;
+function wantArt(s) { next = s && !(s.k in art) ? s : null; pump(); }
 function pump() {
-  if (busy || !queue.length) return;
+  if (busy || !next) return;
   busy = true;
-  var s = queue.shift(), title = s.t.replace(/\(.*?\)| - .*$/g, '').trim() || s.t;
+  if (hold()) { setTimeout(function () { busy = false; pump(); }, hold()); return; }
+  asked();
+  var s = next; next = null;
+  var title = s.t.replace(/\(.*?\)| - .*$/g, '').trim() || s.t;
   var who = s.a.replace(/\(.*?\)/g, '').split(/,|feat\.|w\//)[0].trim();
   jsonp('https://itunes.apple.com/search?media=music&entity=song&limit=8&term=' + encodeURIComponent(title + ' ' + who), function (d) {
     if (d) {
@@ -55,10 +69,10 @@ function pump() {
         var a = plain(r.artistName || ''), b = plain(who), t = plain(r.trackName || ''), w = plain(title);
         return (a.indexOf(b) > -1 || b.indexOf(a) > -1) && (t.indexOf(w) > -1 || w.indexOf(t) > -1);
       });
-      art[s.k] = hit ? {i: hit.artworkUrl100, p: hit.previewUrl, u: hit.trackViewUrl} : 0;
-      save('art', art); paintArt(s);
+      art[s.k] = hit && /^https:\/\/music\.apple\.com\//.test(hit.trackViewUrl || '') ? {i: hit.artworkUrl100, p: hit.previewUrl, u: hit.trackViewUrl, b: hit.trackPrice > 0} : 0;
+      save('art2', art); paintArt(s);
     }
-    busy = false; setTimeout(pump, 250);
+    busy = false; pump();
   });
 }
 function paintArt(s) {
@@ -187,16 +201,15 @@ function show(n, key) {
     $('#prev').onclick = function () { step(-1); }; $('#next').onclick = function () { step(1); };
     side();
   }
-  rundown(); song(); wantArt(cur ? [cur].concat(list) : []);
+  rundown(); song(); wantArt(cur);
 }
 function step(d) { var i = list.indexOf(cur) + d; if (list[i]) location.hash = link(list[i]); }
 function rundown() {
   $('.run ol').innerHTML = list.map(function (s, i) {
-    return '<li><button data-k="' + s.k + '"' + (s === cur ? ' aria-current="true"' : '') + '><span class="n">' + (i + 1) + '</span><span class="art none" data-art="' + s.k + '"></span><span><span class="t">' + esc(s.t) +
+    return '<li><button data-k="' + s.k + '"' + (s === cur ? ' aria-current="true"' : '') + '><span class="n">' + (i + 1) + '</span><span><span class="t">' + esc(s.t) +
       '</span><span class="a">' + esc(s.a) + '</span></span><span class="mine" title="Your grade">' + (mine[s.k] || '') + '</span></button></li>';
   }).join('') || '<li class="wait">No songs listed for this episode.</li>';
   $('.run ol').onclick = function (ev) { var b = ev.target.closest('button'); if (b) location.hash = '#/' + shown + '/' + b.dataset.k; };
-  document.querySelectorAll('.run [data-art]').forEach(function (el) { artOn(el, art[el.dataset.art]); });
 }
 function badge(name, g, cls) { return '<div class="badge ' + (cls || '') + '"><b>' + (g || '–') + '</b><span>' + esc(name) + '</span></div>'; }
 function song() {
@@ -218,7 +231,9 @@ function song() {
 function songLinks() {
   var el = $('#sl'), a = art[cur.k], q = encodeURIComponent(cur.t + ' ' + cur.a);
   if (!el) return;
-  el.innerHTML = (a && a.p ? '<button class="btn main" id="play">Play a clip</button>' : '') + (a && a.u ? '<a class="btn"' + out(a.u) + '>Apple Music</a>' : '') +
+  el.innerHTML = (a ? '<a class="apple"' + out(a.u) + '><img src="' + BADGE + '" alt="Listen on Apple Music" height="40"></a>' + (a.p ? '<button class="btn main" id="play">Play a clip</button>' : '') +
+    (a.b ? '<a class="btn"' + out(a.u + (a.u.indexOf('?') < 0 ? '?' : '&') + 'app=itunes') + '>Buy on iTunes</a>' : '') +
+    '<p class="credit">' + (a.p ? 'Album art and clip' : 'Album art') + ' provided courtesy of iTunes. Apple and Apple Music are trademarks of Apple Inc., registered in the U.S. and other countries.</p>' : '') +
     '<a class="btn"' + out('https://open.spotify.com/search/' + q) + '>Spotify</a><a class="btn"' + out('https://www.youtube.com/results?search_query=' + q) + '>YouTube</a>';
   if ($('#play')) $('#play').onclick = function () {
     if (!player.paused) { player.pause(); return; }
@@ -262,14 +277,12 @@ function home() {
   var fight = data.songs.filter(function (s) { return s.g[0] && s.g[1]; }).sort(function (a, b) { return Math.abs(P[b.g[0]] - P[b.g[1]]) - Math.abs(P[a.g[0]] - P[a.g[1]]); }).slice(0, 12);
   fight = fight[Math.floor(Date.now() / 864e5) % fight.length];
   view.innerHTML = '<div class="page home"><div class="hero"><div><h1>Jim brings the records. Logan grades them. Your turn.</h1><p>The Vinyl Curriculum is a weekly music podcast where every episode is a lesson in a new era, genre or artist. Hear the songs, see the hosts’ grades, and add your own.</p><div class="links"><a class="btn main" href="#/live">Grade the latest episode</a><a class="btn" id="hear"' + out(f ? f.u : 'https://podcasts.apple.com/us/podcast/the-vinyl-curriculum/id1824525754') + '>Listen to it</a></div></div>' +
-    '<a class="wall" href="#/' + e.n + '" aria-label="Open episode ' + e.n + ', ' + esc(e.t) + '">' + ss.slice(0, 9).map(function (s) { return '<span class="art none" data-big="1" data-art="' + s.k + '"></span>'; }).join('') + '</a></div>' +
+    '<a class="wall" href="#/' + e.n + '" aria-label="Open episode ' + e.n + ', ' + esc(e.t) + '"><span class="art' + (cover ? '" style="background-image:url(&quot;' + esc(cover) + '&quot;)"' : ' none"') + '></span></a></div>' +
     '<div class="trio"><a class="panel" href="#/' + e.n + '"><h2>Latest episode</h2><p class="big">' + esc(e.t) + '</p><p class="muted">Episode ' + e.n + (e.w ? ' with ' + esc(e.w) : '') + ', ' + ss.length + ' songs</p></a>' +
     '<a class="panel" href="#/live"><h2>Listen live</h2><p class="big">WLRA 88.1 FM</p><p class="muted">Hear the show as it happens and grade along</p></a>' +
     (fight ? '<a class="panel" href="' + link(fight) + '"><h2>Argument of the day</h2><p class="big">' + esc(fight.t) + '</p><p class="muted">Logan gave it ' + fight.g[0] + '. Jim gave it ' + fight.g[1] + '. Who’s right?</p></a>' : '') + '</div>' +
     '<h2 class="term">Recent episodes</h2><div class="cards">' + data.episodes.slice(1, 7).map(card).join('') + '</div><p class="links"><a class="btn" href="#/episodes">All ' + data.episodes.length + ' episodes</a><a class="btn" href="#/stats">See the stats</a></p>' +
     '<footer><p>' + [['Apple Podcasts', 'https://podcasts.apple.com/us/podcast/the-vinyl-curriculum/id1824525754'], ['Spotify', 'https://open.spotify.com/show/0n7vC1gHj9lV7riPteKLLi'], ['YouTube', 'https://www.youtube.com/@VinylCurriculum'], ['Instagram', 'https://www.instagram.com/vinylcurriculum'], ['TikTok', 'https://www.tiktok.com/@vinylcurriculum'], ['Facebook', 'https://www.facebook.com/share/1GLQY2zNQz/']].map(function (l) { return '<a' + out(l[1]) + '>' + l[0] + '</a>'; }).join('') + '<a href="mailto:vinylcurriculum@gmail.com">Email</a></p><p class="muted">The show does not claim ownership of copyrighted music played during the program.</p></footer></div>';
-  document.querySelectorAll('.wall [data-art]').forEach(function (el) { artOn(el, art[el.dataset.art], 1); });
-  wantArt(ss.slice(0, 9));
 }
 function card(e) {
   var ss = songsOf(e.n), a = avg(pts(ss.map(function (s) { return s.g[0]; })));
@@ -284,10 +297,9 @@ function live() {
     '<div class="livehead"><div><h2>' + esc(e.t) + '</h2><p class="muted">Episode ' + e.n + (e.w ? ' with ' + esc(e.w) : '') + '. You’ve graded ' + done + ' of ' + ss.length + '.</p></div><div class="nick"><label for="nick">Nickname</label><input type="text" id="nick" maxlength="24" autocomplete="nickname" placeholder="Optional" value="' + esc(read('nick', '')) + '"></div></div>' +
     '<p class="muted">Logan and Jim’s grades stay hidden until you’ve given yours.</p><ol class="ballot">' + ss.map(function (s) {
       var m = mine[s.k], c = crowdPts(s);
-      return '<li data-k="' + s.k + '"><span class="art none" data-art="' + s.k + '"></span><div class="what"><b>' + esc(s.t) + '</b><span class="muted">' + esc(s.a) + '</span></div><div class="pickg">' + KEYS.map(function (g) { return '<button data-g="' + g + '" aria-pressed="' + (m === g) + '" aria-label="' + g + ' for ' + esc(s.t) + '">' + g + '</button>'; }).join('') + '</div>' +
+      return '<li data-k="' + s.k + '"><div class="what"><b>' + esc(s.t) + '</b><span class="muted">' + esc(s.a) + '</span></div><div class="pickg">' + KEYS.map(function (g) { return '<button data-g="' + g + '" aria-pressed="' + (m === g) + '" aria-label="' + g + ' for ' + esc(s.t) + '">' + g + '</button>'; }).join('') + '</div>' +
         '<p class="reveal" role="status">' + (m ? 'Logan <b>' + (s.g[0] || '–') + '</b> Jim <b>' + (s.g[1] || '–') + '</b>' + s.g.slice(2).map(function (g, i) { return ' ' + esc((e.w || 'Guest').split(/ and /)[i] || 'Guest') + ' <b>' + g + '</b>'; }).join('') + (c.length ? ' Listeners <b>' + letter(avg(c)) + '</b> (' + c.length + ')' : '') + (said[s.k] ? ' <span class="muted">' + said[s.k] + '</span>' : '') : '') + '</p></li>';
     }).join('') + '</ol></div>';
-  document.querySelectorAll('.ballot [data-art]').forEach(function (el) { artOn(el, art[el.dataset.art]); });
   $('#nick').onchange = function () { save('nick', this.value.trim()); };
   $('.ballot').onclick = function (ev) {
     var b = ev.target.closest('button'); if (!b) return;
@@ -296,7 +308,6 @@ function live() {
     send(s, g, function (ok) { said[k] = ok ? '' : 'Not saved. Tap your grade again.'; if (route().page === 'live') keep(live); });
     keep(live); var f = $('li[data-k="' + k + '"] [data-g="' + g + '"]'); if (f) f.focus({preventScroll: true});
   };
-  wantArt(ss);
 }
 function keep(draw) { var y = view.scrollTop, w = window.scrollY; draw(); view.scrollTop = y; window.scrollTo(0, w); }
 setInterval(function () { if (API && !document.hidden && route().page === 'live') pull(); }, 20000);
@@ -372,7 +383,7 @@ function go(stay) {
   tip.hidden = true;
   if (r.page !== 'show') { player.pause(); cur = null; shown = 0; }
   var draw = r.page === 'show' ? function () { show(r.n, r.k); } : {home: home, live: live, episodes: episodes, songs: songsPage, stats: stats, chess: chessPage}[r.page];
-  if (stay === true) { if (r.page !== 'chess') keep(draw); return; }
+  if (stay === true) { if (r.page !== 'chess') keep(draw); else if (!$('.page', view)) draw(); return; }
   draw(); window.scrollTo(0, 0); view.scrollTop = 0;
 }
 window.addEventListener('hashchange', go);
