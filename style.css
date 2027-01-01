@@ -260,6 +260,11 @@ footer a{display:inline-block;padding:6px 0;margin-right:20px;text-decoration:no
 .hush{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #ask{background:var(--raised);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:22px}#ask::backdrop{background:#000a}#ask h2{font-size:22px}
 @media(max-width:920px){.match{grid-template:"top" auto "foe" auto "board" auto "me" auto "chat" 190px "under" auto/var(--side);--side:min(600px,calc(100vw - 24px));padding:14px 12px 32px;row-gap:8px}.foes{grid-template-columns:1fr}}
+#share{margin-top:16px}
+.sharer{padding:0;border:0;background:none;max-width:none;max-height:none;margin:auto;color:var(--text)}.sharer::backdrop{background:#000c}
+.sharein{width:min(92vw,max(280px,calc((100vh - 220px)*.8)),520px);background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px}.sharein h2{font-size:22px;font-weight:800;margin-bottom:12px}
+.shot{aspect-ratio:4/5;display:grid;place-items:center;text-align:center;background:var(--raised);border-radius:10px;overflow:hidden}.shot img{display:block;width:100%;height:auto}
+.sharebar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.sharesay:not(:empty){margin-top:10px}
 .verdict .cast{flex:0 1 400px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .cast figure{margin:0;display:flex;flex-direction:column;justify-content:flex-end}.cast img{display:block;width:100%;height:auto;border-radius:18px}
 .cast figcaption{position:relative;margin-bottom:12px;padding:10px 12px;border-radius:14px;background:#F5EBD7;color:#2A1A0E;font-weight:700;font-size:16px;line-height:1.25;text-align:center;border:1px solid #D9C7A3}

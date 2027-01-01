@@ -364,8 +364,89 @@ function cast(t) {
   var all = moods(t);
   return '<div class="cast' + (justIn ? ' enter' : '') + '">' + ['logan', 'jim'].map(function (h) {
     var m = all[h], name = h === 'logan' ? 'Logan' : 'Jim';
-    return '<figure><figcaption><span class="hush">' + name + ' says: </span>' + SAYS[h][m] + '</figcaption><img src="reactions/' + h + '-' + m + '.webp" alt="Cartoon of ' + name + ' looking ' + m + '" width="320" height="376"></figure>';
+    return '<figure><figcaption><span class="hush">' + name + ' says: </span>' + SAYS[h][m] + '</figcaption><img src="reactions/' + h + '-' + m + '.webp" alt="Cartoon of ' + name + ' looking ' + m + '" width="456" height="536"></figure>';
   }).join('') + '</div>';
+}
+
+/* ---- A picture of the result to share or save ----
+   Drawn in the listener's browser, 1080x1350. It goes nowhere unless they share it, and never shows a nickname. */
+function resultTitle(who, me) {
+  return who === 'both' ? (me ? 'I’m' : 'You’re') + ' right between Logan and Jim' : (me ? 'My' : 'Your') + ' taste is closer to ' + (who === 'logan' ? 'Logan' : 'Jim') + '’s';
+}
+function drawResult(e, t, who) {
+  var all = moods(t), ink = '#2A1A0E', c = document.createElement('canvas'), x = c.getContext('2d');
+  function load(src) { return new Promise(function (ok, no) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = no; i.src = src; }); }
+  function font(size, weight) { x.font = (weight || 800) + ' ' + size + 'px "Bricolage Grotesque", system-ui, sans-serif'; }
+  function box(l, y, w, h, r) { x.beginPath(); x.moveTo(l + r, y); x.arcTo(l + w, y, l + w, y + h, r); x.arcTo(l + w, y + h, l, y + h, r); x.arcTo(l, y + h, l, y, r); x.arcTo(l, y, l + w, y, r); x.closePath(); }
+  function lines(s, max) { // wraps, then evens out two lines
+    var out = [''];
+    s.split(' ').forEach(function (w) { var l = out[out.length - 1], n = l ? l + ' ' + w : w; if (l && x.measureText(n).width > max) out.push(w); else out[out.length - 1] = n; });
+    return out.length === 2 && max > 200 ? even(s, max, out) : out;
+  }
+  function even(s, max, was) {
+    var w = s.split(' '), best = was, gap = Infinity;
+    for (var i = 1; i < w.length; i++) {
+      var a = w.slice(0, i).join(' '), b = w.slice(i).join(' '), wa = x.measureText(a).width, wb = x.measureText(b).width;
+      if (Math.max(wa, wb) <= max && Math.abs(wa - wb) < gap) { gap = Math.abs(wa - wb); best = [a, b]; }
+    }
+    return best;
+  }
+  function fit(s, size, weight, max) { do { font(size, weight); size -= 2; } while (x.measureText(s).width > max && size > 20); }
+  c.width = 1080; c.height = 1350;
+  var fonts = document.fonts ? Promise.all(['800', '600'].map(function (w) { return document.fonts.load(w + ' 60px "Bricolage Grotesque"'); })).catch(function () {}) : 0;
+  return Promise.all([load('logo.webp'), load('reactions/logan-' + all.logan + '.webp'), load('reactions/jim-' + all.jim + '.webp'), fonts]).then(function (got) {
+    x.fillStyle = '#F4EAD8'; x.fillRect(0, 0, 1080, 1350);
+    ['#E8A020', '#D9573B', '#4FA8A0'].forEach(function (col, i) { x.fillStyle = col; x.fillRect(0, i * 12, 1080, 12); x.fillRect(0, 1186 + i * 12, 1080, 12); });
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    var lw = 690, lh = lw * got[0].height / got[0].width; x.drawImage(got[0], 540 - lw / 2, 118 - lh / 2, lw, lh);
+    x.fillStyle = ink; font(82);
+    lines(resultTitle(who, true), 940).forEach(function (l, i, a) { x.fillText(l, 540, 292 + (i - (a.length - 1) / 2) * 86); });
+    ['logan', 'jim'].forEach(function (h, i) {
+      var l = 80 + i * 480, mid = l + 220, name = i ? 'Jim' : 'Logan';
+      x.save(); box(l, 532, 440, 517, 36); x.clip(); x.drawImage(got[i + 1], l, 532, 440, 517); x.restore();
+      font(34, 800);
+      var say = lines(SAYS[h][all[h]], 380), bh = say.length * 40 + 36, by = 512 - bh;
+      x.fillStyle = '#fff'; x.strokeStyle = ink; x.lineWidth = 4; x.lineJoin = 'round';
+      box(l, by, 440, bh, 28); x.fill(); x.stroke();
+      x.beginPath(); x.moveTo(mid - 20, by + bh - 2); x.lineTo(mid, by + bh + 24); x.lineTo(mid + 20, by + bh - 2); x.fill();
+      x.beginPath(); x.moveTo(mid - 20, by + bh); x.lineTo(mid, by + bh + 24); x.lineTo(mid + 20, by + bh); x.stroke();
+      x.fillStyle = ink; say.forEach(function (s, k) { x.fillText(s, mid, by + 18 + 20 + k * 40); });
+      font(46); x.fillText(t.same[i] + ' of ' + t.n, mid, 1092);
+      font(30, 600); x.fillText('same grades as ' + name, mid, 1138);
+    });
+    x.fillStyle = ink; x.fillRect(0, 1222, 1080, 128);
+    var ep = 'Episode ' + e.n + ': ' + e.t; x.fillStyle = '#F4EAD8'; fit(ep, 34, 600, 980); x.fillText(ep, 540, 1260);
+    x.fillStyle = '#F0B34A'; font(40); x.fillText('Grade it at vinylcurriculum.com', 540, 1311);
+    return new Promise(function (ok, no) { c.toBlob(function (b) { if (b) ok(b); else no(); }, 'image/jpeg', 0.92); });
+  });
+}
+function openShare(e, t, who) {
+  var d = $('.sharer'), url = '', file = null, name = 'vinyl-curriculum-episode-' + e.n + '.jpg', all = moods(t);
+  if (d) d.remove();
+  d = document.createElement('dialog'); d.className = 'sharer'; d.setAttribute('aria-labelledby', 'sharename');
+  d.innerHTML = '<div class="sharein"><h2 id="sharename">Share your result</h2><div class="shot"><p class="muted" role="status">Drawing your picture…</p></div><div class="sharebar"></div></div>';
+  document.body.appendChild(d);
+  function bar(h) { $('.sharebar', d).innerHTML = h + '<button class="btn" data-do="close">Close</button>'; }
+  function shut() { if (d.open) d.close(); }
+  function say(s) { var p = $('.sharesay', d); if (p) p.textContent = s; }
+  d.onclick = function (ev) {
+    var b = ev.target.closest('[data-do]'), what = b && b.dataset.do;
+    if (ev.target === d || what === 'close') shut();
+    else if (what === 'save') say('Look for ' + name + ' in your downloads.');
+    else if (what === 'share') navigator.share({files: [file]}).catch(function (er) { if (!er || er.name !== 'AbortError') say('Sharing didn’t work here. Try Save picture.'); });
+  };
+  d.addEventListener('close', function () { removeEventListener('hashchange', shut); if (url) setTimeout(function () { URL.revokeObjectURL(url); }, 60000); d.remove(); var b = $('#share'); if (b) b.focus({preventScroll: true}); });
+  addEventListener('hashchange', shut);
+  bar(''); d.showModal();
+  drawResult(e, t, who).then(function (blob) {
+    if (!d.open) return;
+    var can = false; url = URL.createObjectURL(blob);
+    try { file = new File([blob], name, {type: 'image/jpeg'}); can = !!(navigator.canShare && navigator.canShare({files: [file]})); } catch (er) {}
+    $('.shot', d).innerHTML = '<img src="' + url + '" width="1080" height="1350" alt="' + esc(resultTitle(who, true) + '. Logan looks ' + all.logan + ' and Jim looks ' + all.jim + '. I gave ' + t.same[0] + ' of ' + t.n + ' songs the same grade as Logan, and ' + t.same[1] + ' of ' + t.n + ' the same as Jim. Episode ' + e.n + ', ' + e.t + '.') + '">';
+    bar((can ? '<button class="btn main" data-do="share">Share</button>' : '') + '<a class="btn' + (can ? '' : ' main') + '" data-do="save" href="' + url + '" download="' + name + '">Save picture</a>');
+    $('.sharebar', d).insertAdjacentHTML('afterend', '<p class="muted sharesay" role="status"></p>');
+    $('.sharebar .main', d).focus();
+  }).catch(function () { if (d.open) $('.shot', d).innerHTML = '<p role="alert">The picture couldn’t be made. Check your connection and try again.</p>'; });
 }
 function results(e, ss, about) {
   var t = taste(ss), d = t.logan - t.jim, who = !t.n ? '' : Math.abs(d) < 0.005 ? 'both' : d < 0 ? 'logan' : 'jim';
@@ -374,13 +455,14 @@ function results(e, ss, about) {
   if (who && who !== 'both') while (places < 3 && t.logan.toFixed(places) === t.jim.toFixed(places)) places++;
   function times(n) { return n === 1 ? '1 song' : n + ' songs'; }
   view.innerHTML = '<div class="page"><section class="verdict">' + '<div><h1 id="verdict" tabindex="-1">' +
-    (!who ? 'Your grades are in' : who === 'both' ? 'You’re right between Logan and Jim' : 'Your taste is closer to ' + (who === 'logan' ? 'Logan' : 'Jim') + '’s') + '</h1><p class="muted">' +
-    (who ? 'You gave the same grade as Logan on ' + times(t.same[0]) + ' and as Jim on ' + times(t.same[1]) + '. On average you were ' + t.logan.toFixed(places) + ' grade points from Logan and ' + t.jim.toFixed(places) + ' from Jim.' : 'Logan and Jim’s grades for these songs aren’t posted yet.') + '</p></div>' + (who ? cast(t) : '') + '</section>' +
+    (who ? resultTitle(who) : 'Your grades are in') + '</h1><p class="muted">' +
+    (who ? 'You gave the same grade as Logan on ' + times(t.same[0]) + ' and as Jim on ' + times(t.same[1]) + '. On average you were ' + t.logan.toFixed(places) + ' grade points from Logan and ' + t.jim.toFixed(places) + ' from Jim.' : 'Logan and Jim’s grades for these songs aren’t posted yet.') + '</p>' + (who ? '<button class="btn main" id="share">Share my result</button>' : '') + '</div>' + (who ? cast(t) : '') + '</section>' +
     '<div class="gradehead">' + jacket(e.n, 'small') + '<div><h2>' + esc(e.t) + '</h2><p class="muted">' + about + '</p></div><button class="btn" id="redo">Change my grades</button></div><p class="note" id="saved" role="status"></p><ol class="ballot done">' + ss.map(function (s) {
       var c = crowdPts(s);
       return '<li><div class="what"><b>' + esc(s.t) + '</b><span class="muted">' + esc(s.a) + '</span></div><div class="marks">' + badge('You', mine[s.k], 'you') + badge('Logan', s.g[0]) + badge('Jim', s.g[1]) +
         s.g.slice(2).map(function (g, i) { return badge(guests[i] || 'Guest', g); }).join('') + (c.length ? badge('Listeners (' + c.length + ')', letter(avg(c))) : '') + '</div></li>';
     }).join('') + '</ol></div>';
+  if (who) $('#share').onclick = function () { openShare(e, t, who); };
   $('#redo').onclick = function () { delete turned[e.n]; save('turned', turned); gradePage(); window.scrollTo(0, 0); view.scrollTop = 0; $('.pickg button').focus({preventScroll: true}); };
   saved();
 }
@@ -440,7 +522,7 @@ function privacyPage() {
   var mail = '<a href="mailto:vinylcurriculum@gmail.com">vinylcurriculum@gmail.com</a>';
   view.innerHTML = '<div class="page prose"><h1>Privacy and accessibility</h1><p class="muted">Last updated January 1, 2027</p>' +
     '<h2>What we save when you grade a song</h2><p>Your grade, the song, the time, your nickname if you typed one, and a random code that stands for your browser. The code lets you change a grade later without signing up. We keep this in a private Google Sheet.</p><p>Anyone can see the grade totals. The nicknames of the most active listeners also appear on the Stats page, so please don’t use your full name.</p>' +
-    '<h2>What stays on your device</h2><p>Your own grades, chess games, light or dark mode, and saved song details are kept in your browser. Clearing this site’s data in your browser removes them.</p>' +
+    '<h2>What stays on your device</h2><p>Your own grades, chess games, light or dark mode, and saved song details are kept in your browser. If you make a picture of your result, your browser draws it, and it only goes where you share it. Clearing this site’s data in your browser removes them.</p>' +
     '<h2>Other services this site uses</h2><p>The site has no ads and no visitor tracking of its own. Some parts come from other companies, which can see your internet address when your browser asks for them, and have their own privacy policies:</p><ul><li>GitHub hosts the site</li><li>Google supplies the fonts and stores the grades</li><li>Apple supplies podcast details, album art and song clips</li><li>Wikipedia supplies song facts</li><li>YouTube plays the episode videos and Shorts. The latest episode starts without sound on the home page. If you turn off the TV, it stays off on your next visit</li><li>Spotify’s podcast service streams the episode if you choose audio only</li></ul>' +
     '<h2>Remove your grades</h2><p>Email ' + mail + ' with the nickname you used, and we’ll take your grades out. If you didn’t use one, tell us which songs you graded and when.</p>' +
     '<h2>Accessibility</h2><p>We want everyone to be able to use this site, and we aim to meet the Web Content Accessibility Guidelines (WCAG) 2.2, level AA. If something doesn’t work for you, or you need something in another format, email ' + mail + ' and tell us which page you were on.</p>' +
