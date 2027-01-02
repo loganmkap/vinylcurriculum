@@ -82,7 +82,7 @@ function videoUrl(quiet) {
 function tvControls() {
   $('.controls').innerHTML = (muted ? '<button class="btn main" data-radio="sound">Turn on sound</button>' : '') +
     '<div class="what"><b data-title></b><span class="muted" data-quiet></span></div><div class="chan" role="group" aria-label="Channel"><button class="btn" data-radio="chdown" aria-label="Older episode">−</button><span class="mono" data-chan aria-live="polite"></span><button class="btn" data-radio="chup" aria-label="Newer episode">+</button></div>' +
-    '<div class="opts"><button class="btn" data-radio="unwatch">Turn off the TV</button><a class="btn" data-songs href="#/">Grade these songs</a>' + (muted ? '<button class="btn" data-radio="toggle" data-newest>Audio only</button>' : '') + '</div>';
+    '<div class="opts"><button class="btn" data-radio="unwatch">Turn off the TV</button><a class="btn" data-songs href="#/grade">Grade these songs</a>' + (muted ? '<button class="btn" data-radio="toggle" data-newest>Audio only</button>' : '') + '</div>';
 }
 // quiet: start without sound. to: a channel, when someone turned the knob.
 function watch(quiet, to) {
@@ -145,7 +145,7 @@ function paintRadio() {
     var n = onCh(), ep = epOf(n), c = channels();
     $('[data-title]').textContent = ep ? ep.t : latestEp && latestEp.n === n ? latestEp.t : 'Episode ' + n;
     if ($('[data-chan]').textContent !== 'Ch ' + n) $('[data-chan]').textContent = 'Ch ' + n;
-    $('[data-songs]').href = '#/' + n; $('[data-songs]').hidden = !songsOf(n).length;
+    $('[data-songs]').href = '#/grade/' + n; $('[data-songs]').hidden = !songsOf(n).length;
     if ($('[data-newest]')) $('[data-newest]').hidden = n !== c[0];
     $('.knob.big').style.transform = 'rotate(' + (65 + 30 * Math.max(0, c.indexOf(n))) + 'deg)';
     var v = $('.knob:not(.big)'); v.style.transform = muted ? '' : 'rotate(120deg)'; v.setAttribute('aria-label', muted ? 'Turn on the sound' : 'Turn off the sound'); v.title = v.getAttribute('aria-label');

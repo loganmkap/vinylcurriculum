@@ -196,7 +196,7 @@ function show(n, key) {
     shown = e.n;
     view.innerHTML = '<div class="dash"><section class="run" aria-label="Rundown"><div class="pick"><select id="pick" aria-label="Choose an episode">' +
       data.episodes.map(function (x) { return '<option value="' + x.n + '"' + (x === e ? ' selected' : '') + '>Ep ' + x.n + ': ' + esc(x.t) + '</option>'; }).join('') +
-      '</select></div><ol></ol></section><section class="mid"></section><aside class="side"></aside>' +
+      '</select>' + (list.length ? '<a class="btn" href="#/grade/' + e.n + '">Grade this episode</a>' : '') + '</div><ol></ol></section><section class="mid"></section><aside class="side"></aside>' +
       '<div class="foot"><button class="btn" id="prev">Previous</button><p>The show does not claim ownership of copyrighted music played during the program.</p><button class="btn main" id="next">Next song</button></div></div>';
     $('#pick').onchange = function () { location.hash = '#/' + this.value; };
     $('#prev').onclick = function () { step(-1); }; $('#next').onclick = function () { step(1); };
@@ -296,21 +296,36 @@ document.addEventListener('error', function (ev) {
   i.classList.remove('wide');
   if (cover && i.src !== cover) i.src = cover; else i.remove();
 }, true);
-function card(e) {
+function card(e, i, all, to) {
   var ss = songsOf(e.n), a = avg(pts(ss.map(function (s) { return s.g[0]; })));
-  return '<a class="card" href="#/' + e.n + '"><span class="sleeve2">' + jacket(e.n) + '</span><span class="num">Episode ' + e.n + '</span><b>' + esc(e.t) + '</b><span class="muted">' + (e.w ? 'with ' + esc(e.w) + '<br>' : '') + ss.length + ' songs' + (a == null ? '' : ', Logan’s average ' + letter(a)) + '</span></a>';
+  return '<a class="card" href="#/' + (to || '') + e.n + '"><span class="sleeve2">' + jacket(e.n) + '</span><span class="num">Episode ' + e.n + '</span><b>' + esc(e.t) + '</b><span class="muted">' + (e.w ? 'with ' + esc(e.w) + '<br>' : '') + ss.length + ' songs' + (a == null || to ? '' : ', Logan’s average ' + letter(a)) + '</span></a>';
 }
 
-/* ---- Grade songs: the latest episode ----
+/* ---- Grade songs: the latest episode, or any other at #/grade/<number> ----
    Listeners grade every song first. The hosts' grades only appear after Submit. */
 var draft = read('draft', {}), turned = read('turned', {}), queue = read('queue', []), sending = 0, stuck = false;
+function gradable() { return data.episodes.filter(function (e) { return songsOf(e.n).length; }); }
+function graded(n) { return !!turned[n] && songsOf(n).every(function (s) { return mine[s.k]; }); }
+// The next ungraded episodes: older ones first, then back around to the newest.
+function toGrade(n) {
+  var all = gradable(), at = all.findIndex(function (e) { return e.n === n; });
+  return all.slice(at + 1).concat(all.slice(0, at)).filter(function (e) { return !graded(e.n); });
+}
+function picker(e) {
+  return '<div class="epick"><label for="epick">Episode</label><select id="epick">' + gradable().map(function (x) {
+    return '<option value="' + x.n + '"' + (x.n === e.n ? ' selected' : '') + '>' + x.n + ': ' + esc(x.t) + (graded(x.n) ? ' (graded)' : '') + '</option>';
+  }).join('') + '</select></div>';
+}
+function pickable() { $('#epick').onchange = function () { location.hash = '#/grade/' + this.value; }; }
 function gradePage() {
-  var e = latest(), ss = songsOf(e.n), over = turned[e.n] && ss.every(function (s) { return mine[s.k]; });
+  var want = epOf(route().n), e = want && songsOf(want.n).length ? want : latest(), ss = songsOf(e.n), over = graded(e.n);
+  function has(i) { return ss.some(function (s) { return s.g[i]; }); }
+  var hosts = [has(0) && 'Logan', has(1) && 'Jim'].filter(Boolean).join(' and ');
   function mark(s) { return draft[s.k] || mine[s.k]; }
   function left() { return ss.filter(function (s) { return !mark(s); }).length; }
   var about = 'Episode ' + e.n + (e.w ? ' with ' + esc(e.w) : '');
   if (over) { results(e, ss, about); return; }
-  view.innerHTML = '<div class="page"><h1>Grade the latest episode</h1><p class="muted">Grade every song, then submit to see what Logan and Jim gave them and whose taste is closer to yours.</p>' +
+  view.innerHTML = '<div class="page"><h1>' + (e === latest() ? 'Grade the latest episode' : 'Grade episode ' + e.n) + '</h1><p class="muted">Grade every song, then submit' + (hosts ? ' to see what ' + hosts + ' gave them' + (/and/.test(hosts) ? ' and whose taste is closer to yours' : '') : '') + '.</p>' + picker(e) +
     '<div class="gradehead">' + jacket(e.n, 'small') + '<div><h2>' + esc(e.t) + '</h2><p class="muted">' + about + ', ' + ss.length + ' songs</p></div></div><ol class="ballot">' + ss.map(function (s) {
       return '<li data-k="' + s.k + '"><div class="what"><b>' + esc(s.t) + '</b><span class="muted">' + esc(s.a) + '</span></div><div class="pickg">' + KEYS.map(function (g) { return '<button data-g="' + g + '" aria-pressed="' + (mark(s) === g) + '" aria-label="' + g + ' for ' + esc(s.t) + '">' + g + '</button>'; }).join('') + '</div></li>';
     }).join('') + '</ol><div class="nick"><label for="nick">Nickname</label><input type="text" id="nick" maxlength="24" autocomplete="nickname" placeholder="Optional" aria-describedby="nickhint" value="' + esc(read('nick', '')) + '"><p class="muted hint" id="nickhint">Your grades count toward the public averages. A nickname can appear on the site, so don’t use your full name. <a href="#/privacy">Privacy</a></p></div><div class="turnin"><p class="muted" id="left" role="status"></p><button class="btn main" id="submit">Submit grades</button></div></div>';
@@ -319,7 +334,7 @@ function gradePage() {
     $('#submit').disabled = n > 0;
     $('#left').textContent = n ? n + (n === 1 ? ' song' : ' songs') + ' left to grade' : 'All ' + ss.length + ' songs graded';
   }
-  count();
+  count(); pickable();
   $('#nick').onchange = function () { save('nick', this.value.trim()); };
   $('.ballot').onclick = function (ev) {
     var b = ev.target.closest('button'); if (!b) return;
@@ -360,9 +375,8 @@ function moods(t) {
   });
   return out;
 }
-function cast(t) {
-  var all = moods(t);
-  return '<div class="cast' + (justIn ? ' enter' : '') + '">' + ['logan', 'jim'].map(function (h) {
+function cast(all) {
+  return '<div class="cast' + (justIn ? ' enter' : '') + '">' + Object.keys(all).map(function (h) {
     var m = all[h], name = h === 'logan' ? 'Logan' : 'Jim';
     return '<figure><figcaption><span class="hush">' + name + ' says: </span>' + SAYS[h][m] + '</figcaption><img src="reactions/' + h + '-' + m + '.webp" alt="Cartoon of ' + name + ' looking ' + m + '" width="456" height="536"></figure>';
   }).join('') + '</div>';
@@ -453,15 +467,20 @@ function results(e, ss, about) {
   var guests = (e.w || 'Guest').split(/ and /), places = 1;
   // Close results get more decimal places, so the two averages never look the same.
   if (who && who !== 'both') while (places < 3 && t.logan.toFixed(places) === t.jim.toFixed(places)) places++;
+  // Early episodes only have Logan's grades, so the listener is compared with him alone.
+  var his = who ? [] : ss.filter(function (s) { return s.g[0]; }), apart = avg(his.map(function (s) { return Math.abs(P[mine[s.k]] - P[s.g[0]]); }));
+  var alone = his.length && {logan: apart < 0.5 ? 'happy' : apart < 1 ? 'upset' : apart < 1.5 ? 'angry' : 'queasy'}, more = toGrade(e.n);
   function times(n) { return n === 1 ? '1 song' : n + ' songs'; }
   view.innerHTML = '<div class="page"><section class="verdict">' + '<div><h1 id="verdict" tabindex="-1">' +
-    (who ? resultTitle(who) : 'Your grades are in') + '</h1><p class="muted">' +
-    (who ? 'You gave the same grade as Logan on ' + times(t.same[0]) + ' and as Jim on ' + times(t.same[1]) + '. On average you were ' + t.logan.toFixed(places) + ' grade points from Logan and ' + t.jim.toFixed(places) + ' from Jim.' : 'Logan and Jim’s grades for these songs aren’t posted yet.') + '</p>' + (who ? '<button class="btn main" id="share">Share my result</button>' : '') + '</div>' + (who ? cast(t) : '') + '</section>' +
-    '<div class="gradehead">' + jacket(e.n, 'small') + '<div><h2>' + esc(e.t) + '</h2><p class="muted">' + about + '</p></div><button class="btn" id="redo">Change my grades</button></div><p class="note" id="saved" role="status"></p><ol class="ballot done">' + ss.map(function (s) {
+    (who ? resultTitle(who) : !alone ? 'Your grades are in' : 'You and Logan ' + (apart < 0.5 ? 'think alike' : apart < 1 ? 'don’t quite agree' : 'don’t agree')) + '</h1><p class="muted">' +
+    (who ? 'You gave the same grade as Logan on ' + times(t.same[0]) + ' and as Jim on ' + times(t.same[1]) + '. On average you were ' + t.logan.toFixed(places) + ' grade points from Logan and ' + t.jim.toFixed(places) + ' from Jim.' : alone ? 'You gave the same grade as Logan on ' + times(his.filter(function (s) { return mine[s.k] === s.g[0]; }).length) + '. On average you were ' + apart.toFixed(1) + ' grade points apart. Jim’s grades for this episode aren’t posted.' : 'Logan and Jim’s grades for these songs aren’t posted yet.') + '</p><div class="links">' +
+    (who ? '<button class="btn main" id="share">Share my result</button>' : '') + (more.length ? '<a class="btn' + (who ? '' : ' main') + '" href="#/grade/' + more[0].n + '">Grade another episode</a>' : '') + '</div></div>' + (who ? cast(moods(t)) : alone ? cast(alone) : '') + '</section>' +
+    picker(e) + '<div class="gradehead">' + jacket(e.n, 'small') + '<div><h2>' + esc(e.t) + '</h2><p class="muted">' + about + '</p></div><button class="btn" id="redo">Change my grades</button></div><p class="note" id="saved" role="status"></p><ol class="ballot done">' + ss.map(function (s) {
       var c = crowdPts(s);
       return '<li><div class="what"><b>' + esc(s.t) + '</b><span class="muted">' + esc(s.a) + '</span></div><div class="marks">' + badge('You', mine[s.k], 'you') + badge('Logan', s.g[0]) + badge('Jim', s.g[1]) +
         s.g.slice(2).map(function (g, i) { return badge(guests[i] || 'Guest', g); }).join('') + (c.length ? badge('Listeners (' + c.length + ')', letter(avg(c))) : '') + '</div></li>';
-    }).join('') + '</ol></div>';
+    }).join('') + '</ol><h2 class="term">' + (more.length ? 'More episodes to grade' : 'You’ve graded every episode') + '</h2>' + (more.length ? '<div class="cards six">' + more.slice(0, 6).map(function (x) { return card(x, 0, 0, 'grade/'); }).join('') + '</div>' : '') + '</div>';
+  pickable();
   if (who) $('#share').onclick = function () { openShare(e, t, who); };
   $('#redo').onclick = function () { delete turned[e.n]; save('turned', turned); gradePage(); window.scrollTo(0, 0); view.scrollTop = 0; $('.pickg button').focus({preventScroll: true}); };
   saved();
@@ -571,14 +590,14 @@ function stats() {
 function route() {
   var h = location.hash.replace(/^#\/?/, '').split('/');
   if (h[0] === 'live') h[0] = 'grade'; // the page's old address
-  return /^(grade|episodes|songs|stats|chess|privacy)$/.test(h[0]) ? {page: h[0]} : +h[0] ? {page: 'show', n: +h[0], k: h[1]} : {page: 'home'};
+  return /^(grade|episodes|songs|stats|chess|privacy)$/.test(h[0]) ? {page: h[0], n: +h[1] || 0} : +h[0] ? {page: 'show', n: +h[0], k: h[1]} : {page: 'home'};
 }
 function go(stay) {
   var r = route(), tab = r.page === 'show' ? 'episodes' : r.page; if (!data.songs.length) return;
   document.querySelectorAll('nav a').forEach(function (a) { if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   tip.hidden = true;
-  var ep = r.page === 'show' && epOf(r.n);
-  var name = {grade: 'Grade songs', episodes: 'Episodes', songs: 'Grade book', stats: 'Stats', chess: 'Chess', privacy: 'Privacy and accessibility'}[r.page] || (ep && ep.t);
+  var ep = (r.page === 'show' || r.page === 'grade') && epOf(r.n);
+  var name = {grade: ep ? 'Grade ' + ep.t : 'Grade songs', episodes: 'Episodes', songs: 'Grade book', stats: 'Stats', chess: 'Chess', privacy: 'Privacy and accessibility'}[r.page] || (ep && ep.t);
   document.title = name ? name + ' | The Vinyl Curriculum' : 'The Vinyl Curriculum | Every episode, every song, every grade';
   if (r.page !== 'show') { player.pause(); cur = null; shown = 0; }
   var draw = r.page === 'show' ? function () { show(r.n, r.k); } : {home: home, grade: gradePage, episodes: episodes, songs: songsPage, stats: stats, chess: chessPage, privacy: privacyPage}[r.page];
